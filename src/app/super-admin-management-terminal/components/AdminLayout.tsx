@@ -293,6 +293,10 @@ function AdminTabContent({
 export default function AdminLayout() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [collapsed, setCollapsed] = useState(false);
+  // Start with the slim sidebar on phones and small tablets.
+  useEffect(() => {
+    if (Math.min(window.innerWidth, window.screen?.width || window.innerWidth) < 1024) setCollapsed(true);
+  }, []);
   const { tx } = useT();
   const [adminStats, setAdminStats] = useState<any>(null);
   const [lastFetchTime, setLastFetchTime] = useState<number | null>(null);

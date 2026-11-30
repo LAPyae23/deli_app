@@ -4,6 +4,9 @@ import Message from '@/models/Message';
 import { SUPPORT_ADMIN_ID, SUPPORT_ADMIN_ROLE } from '@/lib/support';
 import { forbidden, getSession, unauthorized, type Session } from '@/lib/auth';
 import { sendPush } from '@/lib/push';
+import { rateLimit } from '@/lib/rateLimit';
+
+const MAX_MESSAGE_CHARS = 1000;
 
 /** IDs the signed-in user may read or send messages as. */
 function ownMessageIds(session: Session) {
@@ -81,6 +84,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, message: 'Missing required message fields' },
         { status: 400 }
+      );
+    }
+    if (text.length > MAX_MESSAGE_CHARS) {
+      return NextResponse.json(
+        { success: false, message: `Message is too long (max ${MAX_MESSAGE_CHARS} characters)` },
+        { status: 400 }
+      );
+    }
+    // 20 messages a minute per person is plenty for real chat and stops spam.
+    const limit = await rateLimit(`msg:${session.userId}`, 20, 60_000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { success: false, message: 'You are sending messages too fast. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } }
       );
     }
 

@@ -9,7 +9,9 @@ export async function GET(request: Request) {
   try {
     await dbConnect();
     const { searchParams } = new URL(request.url);
-    const approvedOnly = searchParams.get('approved') === '1';
+    // Only admins may list restaurants that are not approved yet.
+    const isAdmin = request.headers.get('x-auth-role') === 'ADMIN';
+    const approvedOnly = searchParams.get('approved') === '1' || !isAdmin;
 
     const query: Record<string, unknown> = approvedOnly
       ? { approvalStatus: 'APPROVED' }

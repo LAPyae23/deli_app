@@ -216,3 +216,36 @@ describe('cancelling', () => {
     await RestaurantProfile.updateOne({ restaurantId: shop.id }, { $set: { openingTime: '00:00', closingTime: '23:59' } });
   });
 });
+
+describe('tester findings (final QA)', () => {
+  it('auto-cancels an order the restaurant never answered', async () => {
+    const placed = await order(bob, { items: [{ id: coffeeId, quantity: 1 }] });
+    // createdAt is immutable in Mongoose, so age the order directly in the collection.
+    await Order.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(String(placed.json.orderId)) },
+      { $set: { createdAt: new Date(Date.now() - 25 * 60_000) } }
+    );
+    const { expireStalePendingOrders } = await import('@/lib/staleOrders');
+    await expireStalePendingOrders(true);
+    const after = await Order.findById(placed.json.orderId).lean<{ status: string; cancelReason: string }>();
+    expect(after!.status).toBe('CANCELLED');
+    expect(after!.cancelReason).toMatch(/did not respond/);
+  });
+
+  it('locks a parcel after 5 wrong PINs', async () => {
+    const created = await createParcel(
+      req('/api/parcels', {
+        method: 'POST',
+        user: alice,
+        body: { pickup: { address: 'A', lat: 16.78, lng: 96.15 }, dropoff: { address: 'B', lat: 16.8, lng: 96.15 }, recipientName: 'Bee', recipientPhone: '09555555551' },
+      })
+    );
+    const parcel = (await created.json()).parcel;
+    const act = (body: unknown) => patchParcel(req(`/api/parcels/${parcel._id}`, { method: 'PATCH', user: rider, body }), params(parcel._id));
+    await act({ action: 'accept' });
+    await act({ action: 'pickup' });
+    const wrong = parcel.deliveryPin === '0000' ? '1111' : '0000';
+    for (let i = 0; i < 5; i++) expect((await act({ action: 'deliver', pin: wrong })).status).toBe(400);
+    expect((await act({ action: 'deliver', pin: parcel.deliveryPin })).status).toBe(429);
+  });
+});

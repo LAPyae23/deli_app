@@ -116,6 +116,7 @@ export async function quotePromo(
 ): Promise<PromoQuote> {
   const code = normalizeCode(rawCode);
   if (!code) return fail('Enter a promo code');
+  await ensureDefaultCampaigns();
   const profile = await CustomerProfile.findOne({ customerId })
     .select('hasPromo promoCode promoDiscountPercent hasStreakReward streakVoucherCode streakDiscountPercent')
     .lean<ProfilePromo>();
@@ -209,6 +210,8 @@ export async function claimPromo(
   if (!taken) return fail('This code has been fully used');
   const giveBackGlobal = () => PromoCode.updateOne({ code: quote.code }, { $inc: { usedCount: -1 } });
 
+  // The unique index on `key` is what stops two parallel orders using one slot: make sure it exists.
+  await PromoRedemption.init();
   const used = await PromoRedemption.countDocuments({ code: quote.code, customerId });
   const key = `${quote.code}:${customerId}:${used}`;
   try {

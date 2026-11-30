@@ -118,7 +118,9 @@ export async function middleware(request: NextRequest) {
     if (!session || (pageRule.roles.length > 0 && !pageRule.roles.includes(session.role))) {
       const url = request.nextUrl.clone();
       url.pathname = '/sign-up-login-screen';
+      // Come back here after signing in (e.g. a group order invite link).
       url.search = '';
+      if (!session) url.searchParams.set('next', pathname);
       return NextResponse.redirect(url);
     }
   }

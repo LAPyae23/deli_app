@@ -60,6 +60,7 @@ type TrackedOrder = {
   riderId?: string;
   riderName?: string;
   scheduledFor?: string | null;
+  cancelReason?: string;
 };
 
 const ORDER_STEPS = [
@@ -440,9 +441,15 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
             <AlertTriangle className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-bold text-foreground">Order declined</p>
+            <p className="font-bold text-foreground">
+              {status === 'CANCELLED' ? 'Order cancelled' : 'Order declined'}
+            </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Sorry, the restaurant declined your order
+              {order?.cancelReason && order.cancelReason !== 'Cancelled by customer'
+                ? order.cancelReason
+                : status === 'CANCELLED'
+                  ? 'Your order was cancelled'
+                  : 'Sorry, the restaurant declined your order'}
               {order?.orderNumber ? ` (${order.orderNumber})` : ''}. You were not charged.
             </p>
           </div>

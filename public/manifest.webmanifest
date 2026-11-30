@@ -1,0 +1,12 @@
+{
+  "name": "FoodDash",
+  "short_name": "FoodDash",
+  "description": "Food delivery and parcels across Yangon",
+  "start_url": "/customer-dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#E62429",
+  "icons": [
+    { "src": "/assets/images/app_logo.png", "sizes": "406x367", "type": "image/png", "purpose": "any" }
+  ]
+}

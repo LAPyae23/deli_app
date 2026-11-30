@@ -64,8 +64,10 @@ const DEMO_CREDENTIALS = [
   { role: 'CUSTOMER' as UserRole, email: 'customer.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Customer' },
   { role: 'RESTAURANT' as UserRole, email: 'restaurant.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Restaurant' },
   { role: 'RIDER' as UserRole, email: 'rider.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Rider (Online)' },
-  { role: 'ADMIN' as UserRole, email: 'ops.admin@fooddash.app', password: 'Admin#2026', name: 'Platform Admin' },
 ];
+// The admin login is never shown on the page: anyone could take over the platform.
+// Set NEXT_PUBLIC_HIDE_DEMO_LOGINS=1 to hide the demo accounts too (e.g. a real pilot).
+const SHOW_DEMO_LOGINS = process.env.NEXT_PUBLIC_HIDE_DEMO_LOGINS !== '1';
 
 export default function AuthPageClient() {
   const router = useRouter();
@@ -138,7 +140,11 @@ export default function AuthPageClient() {
     setIsLoading(false);
     
     // Role အလိုက် သတ်မှတ်ထားတဲ့ Route ကို Redirect လုပ်ပါမယ်
-    router.push(ROLE_CONFIG[activeRole].route);
+    // Back to the page that sent the user here (only our own pages for this role), else the dashboard.
+    const next = new URLSearchParams(window.location.search).get('next') || '';
+    const home = ROLE_CONFIG[activeRole].route;
+    const safeNext = next.startsWith(home) && !next.startsWith('//') ? next : '';
+    router.push(safeNext || home);
 
   } catch (error: any) {
     toast.error('Something went wrong. Please try again.');
@@ -422,6 +428,7 @@ const onSignupSubmit = async (data: SignupForm) => {
           )}
 
           {/* Demo Credentials */}
+          {SHOW_DEMO_LOGINS && (
           <div className="mt-6 bg-muted rounded-xl border border-border overflow-hidden">
             <div className="px-4 py-3 border-b border-border flex items-center gap-2">
               <Zap className="w-4 h-4 text-warning" />
@@ -459,6 +466,7 @@ const onSignupSubmit = async (data: SignupForm) => {
               })}
             </div>
           </div>
+          )}
 
           <div className="mt-6 lg:hidden">
             <ShareAppQR />

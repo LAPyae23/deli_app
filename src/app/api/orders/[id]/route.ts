@@ -1,3 +1,4 @@
+import { expireStalePendingOrders } from '@/lib/staleOrders';
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
@@ -51,6 +52,7 @@ export async function GET(
 ) {
   try {
     await dbConnect();
+    await expireStalePendingOrders().catch((e) => console.warn('Stale order check failed', e));
     const { id } = await Promise.resolve(params);
 
     if (!id) {

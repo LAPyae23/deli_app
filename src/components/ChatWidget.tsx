@@ -174,7 +174,7 @@ export default function ChatWidget({
     : [];
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-24 right-4 z-50 flex flex-col items-end gap-3 lg:bottom-6 lg:right-6">
       {isOpen && (
         <div className="flex h-[420px] w-[min(100vw-2rem,360px)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl animate-fade-in">
           <div
@@ -266,6 +266,7 @@ export default function ChatWidget({
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
+              maxLength={1000}
               placeholder="Type a message…"
               className="input-field flex-1 py-2 text-sm"
               disabled={isSending}

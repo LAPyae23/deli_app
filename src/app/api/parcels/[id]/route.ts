@@ -9,6 +9,11 @@ import { toLatLng, travelMinutes } from '@/lib/geo';
 import { RIDER_MAX_ACTIVE_PARCELS, isParty, viewFor, type ParcelDoc } from '@/lib/parcels';
 import { applyCodWalletDeduction, isRiderBlocked } from '@/lib/riderWallet';
 import { sendPush } from '@/lib/push';
+import { peekRateLimit, rateLimit, resetRateLimit } from '@/lib/rateLimit';
+
+/** Wrong PIN attempts allowed per parcel before a lock (4-digit PINs must not be guessable). */
+const PIN_TRIES = 5;
+const PIN_LOCK_MS = 15 * 60_000;
 
 type Ctx = { params: Promise<{ id: string }> | { id: string } };
 
@@ -128,6 +133,14 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   if (action === 'deliver') {
     const pin = String(body?.pin || '').trim();
+    const pinKey = `parcel-pin:${id}`;
+    const tries = await peekRateLimit(pinKey, PIN_TRIES);
+    if (!tries.allowed) {
+      return bad(
+        429,
+        `Too many wrong PINs. Call the recipient to confirm the code and try again in ${Math.ceil(tries.retryAfterSec / 60)} min.`
+      );
+    }
     const stops = (Array.isArray(parcel.extraStops) ? parcel.extraStops : []) as Array<{
       deliveryPin: string;
       deliveredAt?: Date;
@@ -136,7 +149,14 @@ export async function PATCH(request: Request, { params }: Ctx) {
     // stop 0 = main drop-off, 1.. = extra stops (in order).
     const stop = Math.max(0, Math.min(stops.length, Math.floor(Number(body?.stop) || 0)));
     const expected = stop === 0 ? parcel.deliveryPin : stops[stop - 1]?.deliveryPin;
-    if (!pin || pin !== expected) return bad(400, 'Wrong delivery PIN. Ask the recipient for the 4-digit code.');
+    if (!pin || pin !== expected) {
+      const after = await rateLimit(pinKey, PIN_TRIES, PIN_LOCK_MS);
+      return bad(
+        400,
+        `Wrong delivery PIN. Ask the recipient for the 4-digit code (${Math.max(0, PIN_TRIES - after.count)} tries left).`
+      );
+    }
+    await resetRateLimit(pinKey);
     const mainDone = stop === 0 || Boolean(parcel.mainDeliveredAt);
     const extrasDone = stops.every((s, i) => i + 1 === stop || Boolean(s.deliveredAt));
     const finished = mainDone && extrasDone;

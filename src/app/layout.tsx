@@ -23,7 +23,11 @@ export const metadata: Metadata = {
   description: 'FoodDash connects customers, restaurants, riders, and admins through real-time role-specific dashboards for seamless food delivery operations.',
   icons: {
     icon: [{ url: '/favicon.ico', type: 'image/x-icon' }],
+    apple: [{ url: '/assets/images/app_logo.png' }],
   },
+  // Lets phones "Add to Home Screen" (needed for push notifications on iPhone).
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'FoodDash', statusBarStyle: 'default' },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

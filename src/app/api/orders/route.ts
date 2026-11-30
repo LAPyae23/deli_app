@@ -12,6 +12,7 @@ import {
 import { resolveOrderLines } from '@/lib/orderLines';
 import { haversineKm, ROAD_FACTOR, toLatLng, travelMinutes, type LatLng } from '@/lib/geo';
 import { getYangonWeather } from '@/lib/weather';
+import { expireStalePendingOrders } from '@/lib/staleOrders';
 import { sendPush } from '@/lib/push';
 import { claimPromo, normalizeCode } from '@/lib/promotions';
 import { pointsRedemption } from '@/lib/loyalty';
@@ -84,6 +85,7 @@ async function rankDispatchForRider(
 export async function GET(request: Request) {
   try {
     await dbConnect();
+    await expireStalePendingOrders().catch((e) => console.warn('Stale order check failed', e));
     const { searchParams } = new URL(request.url);
     const restaurantName = searchParams.get('restaurantName');
     const restaurantId = searchParams.get('restaurantId');
