@@ -174,7 +174,7 @@ export default function GroupOrderClient({ code }: { code: string }) {
           </button>
         </div>
         {shareLink && (
-          <div className="rounded-xl bg-white p-2">
+          <div className="keep-light rounded-xl bg-white p-2">
             <QRCodeSVG value={shareLink} size={96} />
           </div>
         )}

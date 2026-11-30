@@ -6,6 +6,7 @@ import { fitRidge, solve } from '@/lib/etaModel';
 import { splitBill } from '@/lib/groupOrders';
 import { campaignDiscount } from '@/lib/promotions';
 import { quoteParcelRoute } from '@/lib/parcelPricing';
+import { localAssistantReply } from '@/lib/localAssistant';
 
 const menu = [
   { id: '1', name: 'Mohinga', restaurantId: 'r' },
@@ -136,5 +137,24 @@ describe('multi-stop parcel fare', () => {
     expect(multi.legsKm).toHaveLength(2);
     expect(multi.roadKm).toBeCloseTo(multi.legsKm[0] + multi.legsKm[1], 1);
     expect(multi.total).toBeGreaterThan(single.total);
+  });
+});
+
+describe('offline AI assistant', () => {
+  const dishes = [
+    { restaurant: 'A', township: 'Insein', open: true, dish: 'Mohinga', price: 3500, description: 'fish soup', category: 'Burmese' },
+    { restaurant: 'B', township: 'Bahan', open: true, dish: 'Iced Coffee', price: 2500, description: '', category: 'Drinks' },
+    { restaurant: 'C', township: 'Bahan', open: false, dish: 'Closed Curry', price: 1000, description: '', category: 'Burmese' },
+  ];
+  it('answers in Burmese from the menu, open shops only', () => {
+    const reply = localAssistantReply('မုန့်ဟင်းခါး စားချင်တယ်', dishes);
+    expect(reply).toContain('Mohinga');
+    expect(reply).toContain('3,500 Ks');
+    expect(reply).not.toContain('Closed Curry');
+  });
+  it('answers in English and sorts cheap requests by price', () => {
+    const reply = localAssistantReply('something cheap to drink', dishes);
+    expect(reply).toContain('Iced Coffee');
+    expect(reply.startsWith('Here are the most affordable')).toBe(true);
   });
 });

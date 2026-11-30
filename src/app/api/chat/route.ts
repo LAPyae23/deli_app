@@ -3,10 +3,14 @@ import { getSession } from '@/lib/auth';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import {
   convertToModelMessages,
-  streamText,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  generateText,
+  type LanguageModel,
   type ModelMessage,
   type UIMessage,
 } from 'ai';
+import { localAssistantReply, type CatalogDish } from '@/lib/localAssistant';
 import dbConnect from '@/lib/mongodb';
 import RestaurantProfile from '@/models/RestaurantProfile';
 import MenuItem from '@/models/MenuItem';
@@ -65,6 +69,42 @@ async function toModelMessages(raw: unknown): Promise<ModelMessage[]> {
   return converted;
 }
 
+/** AI model to use, or null when no provider is configured (then the local assistant answers). */
+function pickModel(): LanguageModel | null {
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) return 'openai/gpt-4o-mini';
+  if (process.env.OPENAI_API_KEY) return openai('gpt-4o-mini');
+  return null;
+}
+
+/** Text of the newest user message (UI parts or plain content). */
+function lastUserText(raw: unknown): string {
+  if (!Array.isArray(raw)) return '';
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const row = raw[i] as { role?: string; content?: unknown; parts?: Array<{ type?: string; text?: string }> };
+    if (row?.role !== 'user') continue;
+    if (Array.isArray(row.parts)) {
+      return row.parts.filter((p) => p?.type === 'text').map((p) => p.text || '').join(' ');
+    }
+    return typeof row.content === 'string' ? row.content : '';
+  }
+  return '';
+}
+
+/** Sends one finished text as a UI message stream (what useChat expects). */
+function textResponse(text: string) {
+  const stream = createUIMessageStream({
+    execute: ({ writer }) => {
+      const id = `t-${Date.now()}`;
+      writer.write({ type: 'text-start', id });
+      writer.write({ type: 'text-delta', id, delta: text });
+      writer.write({ type: 'text-end', id });
+    },
+  });
+  return createUIMessageStreamResponse({ stream });
+}
+
+let lastDishes: CatalogDish[] = [];
+
 async function loadMenuCatalog(): Promise<string> {
   const restaurants = (await RestaurantProfile.find({
     approvalStatus: { $ne: 'REJECTED' },
@@ -98,6 +138,7 @@ async function loadMenuCatalog(): Promise<string> {
   }
 
   const lines: string[] = [];
+  const catalogDishes: CatalogDish[] = [];
   for (const restaurant of restaurants) {
     const name = String(restaurant.restaurantName || 'Restaurant').trim();
     const township = String(restaurant.township || '').trim();
@@ -106,6 +147,17 @@ async function loadMenuCatalog(): Promise<string> {
       ? `${name} (${township}, ${status})`
       : `${name} (${status})`;
     const items = itemsByRestaurant.get(String(restaurant.restaurantId || '')) || [];
+    for (const item of items) {
+      catalogDishes.push({
+        restaurant: name,
+        township,
+        open: status.toUpperCase() === 'OPEN',
+        dish: String(item.name || 'Item'),
+        price: Number(item.price) || 0,
+        description: String(item.description || ''),
+        category: String(item.category || ''),
+      });
+    }
     if (items.length === 0) {
       lines.push(`- ${header}: no available menu items listed.`);
       continue;
@@ -122,6 +174,7 @@ async function loadMenuCatalog(): Promise<string> {
     lines.push(`- ${header}: ${dishes}`);
   }
 
+  lastDishes = catalogDishes;
   let catalog = lines.join('\n');
   if (catalog.length > MAX_CATALOG_CHARS) {
     catalog = `${catalog.slice(0, MAX_CATALOG_CHARS)}\n- (catalog truncated)`;
@@ -180,13 +233,24 @@ export async function POST(req: Request) {
       console.error('FoodDash chat catalog error:', catalogError);
     }
 
-    const result = streamText({
-      model: openai('gpt-4o-mini'),
-      system: buildSystemPrompt(catalog),
-      messages,
-    });
-
-    return result.toUIMessageStreamResponse();
+    // Try the AI model (if one is configured); otherwise, or if it fails, answer from the menu.
+    const model = pickModel();
+    let reply = '';
+    if (model) {
+      try {
+        const result = await generateText({
+          model,
+          system: buildSystemPrompt(catalog),
+          messages,
+          abortSignal: AbortSignal.timeout(25_000),
+        });
+        reply = result.text.trim();
+      } catch (aiError) {
+        console.error('FoodDash chat AI error, using local assistant:', aiError);
+      }
+    }
+    if (!reply) reply = localAssistantReply(lastUserText(incoming), lastDishes);
+    return textResponse(reply);
   } catch (error) {
     console.error('FoodDash chat POST error:', error);
     return Response.json(

@@ -68,7 +68,7 @@ type RouteStopType = 'FOOD';
 type RouteStopStatus = 'COMPLETED' | 'CURRENT' | 'UPCOMING';
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const DISPATCH_POLL_MS = 10_000;
+const DISPATCH_POLL_MS = 6_000;
 
 interface DispatchOrder {
   id: string;
@@ -338,6 +338,7 @@ export default function RiderDashboardClient() {
   const [remitting, setRemitting] = useState(false);
   const [sessionId, setSessionId] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const [activeParcelCount, setActiveParcelCount] = useState(0);
   const [chatOrderId, setChatOrderId] = useState<string | null>(null);
   const [chatPeer, setChatPeer] = useState<'customer' | 'restaurant'>('customer');
   const [supportOpen, setSupportOpen] = useState(false);
@@ -530,6 +531,50 @@ export default function RiderDashboardClient() {
       cancelled = true;
     };
   }, []);
+
+  // Drop active deliveries that were cancelled or finished elsewhere (customer, restaurant, admin).
+  const activeIdsKey = activeDeliveries.map((d) => d.id).join(',');
+  const activeRef = useRef(activeDeliveries);
+  activeRef.current = activeDeliveries;
+  useEffect(() => {
+    if (!activeIdsKey) return;
+    let cancelled = false;
+    const sync = async () => {
+      try {
+        const riderId = localStorage.getItem('fooddash_session_id') || '';
+        const res = await fetch(`/api/orders?riderId=${encodeURIComponent(riderId)}&limit=20`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || !data.success || cancelled) return;
+        const statusById = new Map<string, string>(
+          (data.orders || []).map((o: Record<string, unknown>) => [String(o._id), String(o.status || '').toUpperCase()])
+        );
+        const prev = activeRef.current;
+        const gone = prev.filter((d) => {
+          const st = statusById.get(d.id);
+          return !(st === 'PREPARING' || st === 'READY' || st === 'OUT_FOR_DELIVERY');
+        });
+        if (gone.length === 0) return;
+        for (const g of gone) {
+          const st = statusById.get(g.id);
+          toast.info(
+            st === 'DELIVERED'
+              ? `Order ${g.orderNumber} is delivered`
+              : `Order ${g.orderNumber} was cancelled — removed from your route`
+          );
+        }
+        const goneIds = new Set(gone.map((g) => g.id));
+        setActiveDeliveries((list) => list.filter((d) => !goneIds.has(d.id)));
+        if (gone.length === prev.length) setDutyStatus((d) => (d === 'DELIVERING' ? 'AVAILABLE' : d));
+      } catch {
+        /* try again next time */
+      }
+    };
+    const id = setInterval(sync, 8_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [activeIdsKey]);
 
   // Poll for available dispatch orders (skipped when Offline, blocked, or at capacity)
   useEffect(() => {
@@ -1139,6 +1184,19 @@ export default function RiderDashboardClient() {
           <main className="flex-1 overflow-y-auto scrollbar-hide px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-10">
 
             {/* HOME */}
+            {activeParcelCount > 0 && activeTab !== 'parcels' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('parcels')}
+                className="mb-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-left text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+              >
+                <span>
+                  📦 {activeParcelCount} parcel{activeParcelCount > 1 ? 's' : ''} in progress — tap to see the route and PIN step
+                </span>
+                <span aria-hidden>→</span>
+              </button>
+            )}
+
             {activeTab === 'home' && (
               <div className="mx-auto max-w-3xl space-y-5 lg:max-w-none">
                 {isBlocked && (
@@ -1749,7 +1807,14 @@ export default function RiderDashboardClient() {
             )}
 
             {/* SETTINGS */}
-            {activeTab === 'parcels' && <RiderParcels online={dutyStatus !== 'OFFLINE'} />}
+            {/* Kept mounted so parcel GPS sharing and the in-progress count keep working on other tabs. */}
+            <div className={activeTab === 'parcels' ? '' : 'hidden'}>
+              <RiderParcels
+                online={dutyStatus !== 'OFFLINE'}
+                onActiveChange={setActiveParcelCount}
+                visible={activeTab === 'parcels'}
+              />
+            </div>
 
             {activeTab === 'settings' && (
               <div className="mx-auto max-w-xl space-y-4 animate-fade-in lg:max-w-2xl">

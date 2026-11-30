@@ -19,9 +19,11 @@ import { canAccessOrder, isUnassigned, type OrderOwnership } from '@/lib/orderAc
 /** Whether the signed-in user is a party to this order. */
 /** Which status changes each role may make: from → allowed next statuses. */
 const STATUS_TRANSITIONS: Record<Exclude<Session['role'], 'ADMIN'>, Record<string, string[]>> = {
+  // A customer can cancel until a rider is on the way (READY = cooked, no rider yet).
   CUSTOMER: {
     PENDING: ['CANCELLED'],
     PREPARING: ['CANCELLED'],
+    READY: ['CANCELLED'],
   },
   RESTAURANT: {
     PENDING: ['PREPARING', 'REJECTED'],
@@ -331,6 +333,22 @@ export async function PATCH(
       const pushes: Promise<unknown>[] = [];
       const customerMsg = orderStatusPush(newStatus, orderNumber);
       if (customerMsg) pushes.push(sendPush([String(updatedOrder.customerId || '')], customerMsg));
+      if (newStatus === 'CANCELLED' || newStatus === 'REJECTED') {
+        // Let the restaurant and any rider know right away, so nobody keeps working on it.
+        const others = [String(updatedOrder.restaurantId || ''), String(updatedOrder.riderId || '')].filter(
+          (id) => id && id !== session.userId
+        );
+        if (others.length) {
+          pushes.push(
+            sendPush(others, {
+              title: `Order ${orderNumber} cancelled`,
+              body: String(updatedOrder.cancelReason || 'The order was cancelled.'),
+              url: '/',
+              tag: `cancel-${orderNumber}`,
+            })
+          );
+        }
+      }
       if (newStatus === 'PREPARING' && !String(updatedOrder.riderId || '')) {
         pushes.push(
           notifyNearestRiders(toLatLng(updatedOrder.restaurantCoords), {

@@ -200,6 +200,7 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
   const [sessionId, setSessionId] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
   const [isLive, setIsLive] = useState(false);
+  const [restaurantChatOpen, setRestaurantChatOpen] = useState(false);
   const syncedPrepRef = useRef<number | null>(null);
   const logoFetchedFor = useRef<string | null>(null);
 
@@ -411,7 +412,8 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
 
   const status = (order?.status || 'PENDING').toUpperCase();
   const isPending = status === 'PENDING' || status === 'PLACED';
-  const canCancel = status === 'PENDING' || status === 'PREPARING';
+  const canCancel =
+    status === 'PENDING' || status === 'PLACED' || status === 'PREPARING' || (status === 'READY' && !order?.riderId);
   const isRejected = status === 'REJECTED' || status === 'CANCELLED';
   const activeStepIndex = statusToStepIndex(status);
   const showRider = status === 'OUT_FOR_DELIVERY' || status === 'READY' || status === 'PREPARING';
@@ -726,6 +728,21 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
             </div>
           </div>
 
+          {order?.restaurantId && (
+            <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-6">
+              <p className="min-w-0 truncate text-sm text-muted-foreground">
+                Questions about your food? Chat with <span className="font-semibold text-foreground">{order.restaurantName || 'the restaurant'}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setRestaurantChatOpen(true)}
+                className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-border"
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> Message restaurant
+              </button>
+            </div>
+          )}
+
           {showRider && (
             <div className="flex items-center justify-between gap-3 border-t border-border px-4 pb-4 pt-3 sm:px-6 sm:pb-5 sm:pt-4">
               <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -792,6 +809,21 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
         </div>
       )}
     </div>
+
+    {order?.restaurantId && sessionId && (
+      <ChatWidget
+        currentUserId={sessionId}
+        currentUserRole="CUSTOMER"
+        targetUserId={order.restaurantId}
+        targetUserRole="RESTAURANT"
+        targetName={order.restaurantName || 'Restaurant'}
+        orderId={activeOrderId}
+        open={restaurantChatOpen}
+        onOpenChange={setRestaurantChatOpen}
+        showLauncher={false}
+        accentClassName="bg-customer"
+      />
+    )}
 
     {order?.riderId && sessionId && (
       <ChatWidget

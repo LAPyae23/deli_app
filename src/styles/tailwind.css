@@ -179,3 +179,64 @@
 .animate-fade-in {
   animation: fadeIn 0.25s ease forwards;
 }
+/*
+ * Dark mode safety net: some screens use fixed light colours (bg-white,
+ * text-slate-900 …). In dark mode those turned into dark text on dark
+ * cards or white boxes with white text. Map them to the theme colours.
+ * Add `keep-light` to anything that must stay white (QR codes).
+ */
+.dark .bg-white:not(.keep-light) { background-color: var(--card); }
+.dark .bg-slate-50,
+.dark .bg-gray-50,
+.dark .bg-\[\#f5f5f5\] { background-color: var(--background); }
+.dark .bg-slate-100,
+.dark .bg-gray-100,
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover { background-color: var(--muted); }
+.dark .text-slate-900,
+.dark .text-slate-800,
+.dark .text-slate-700,
+.dark .text-gray-900,
+.dark .text-gray-800,
+.dark .text-gray-700,
+.dark .text-black { color: var(--foreground); }
+.dark .text-slate-600,
+.dark .text-slate-500,
+.dark .text-slate-400,
+.dark .text-gray-600,
+.dark .text-gray-500 { color: var(--muted-foreground); }
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-200\/80,
+.dark .border-gray-100,
+.dark .border-gray-200 { border-color: var(--border); }
+.dark .bg-orange-50,
+.dark .bg-orange-50\/60,
+.dark .hover\:bg-orange-100:hover { background-color: rgba(249, 115, 22, 0.14); }
+.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14); }
+.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14); }
+.dark .bg-violet-50 { background-color: rgba(139, 92, 246, 0.16); }
+.dark .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.2); }
+.dark .text-emerald-900,
+.dark .text-emerald-800 { color: #a7f3d0; }
+.dark .text-amber-900 { color: #fde68a; }
+.dark .text-fuchsia-950 { color: #f5d0fe; }
+.dark .text-emerald-700 { color: #6ee7b7; }
+.dark .border-emerald-200,
+.dark .border-emerald-300 { border-color: rgba(16, 185, 129, 0.35); }
+.dark .input-field,
+.dark input,
+.dark textarea,
+.dark select { color: var(--foreground); }
+.dark input::placeholder,
+.dark textarea::placeholder { color: var(--muted-foreground); }
+.dark .bg-white\/90,
+.dark .bg-white\/95 { background-color: rgba(18, 18, 18, 0.92); }
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/80 { background-color: var(--muted); }
+.dark .bg-slate-200,
+.dark .bg-slate-200\/80,
+.dark .bg-neutral-100 { background-color: #2a2a2a; }
+.dark .border-slate-300 { border-color: #333; }
+/* Leaflet map attribution and controls stay readable on the dark theme. */
+.dark .leaflet-control-zoom a { background: var(--card); color: var(--foreground); border-color: var(--border); }

@@ -65,7 +65,7 @@ const deliver = async (orderId: string) => {
 };
 
 describe('promo campaigns at checkout', () => {
-  it('WELCOME10 works on the first order only', async () => {
+  it('WELCOME10 works once per customer', async () => {
     const preview = await (await quote(req('/api/customer/checkout-quote', { method: 'POST', user: alice, body: { subtotal: 10000, deliveryFee: 2000, promoCode: 'welcome10' } }))).json();
     expect(preview.promo).toMatchObject({ ok: true, discount: 1000, source: 'CAMPAIGN' });
 
@@ -193,5 +193,26 @@ describe('multi-stop parcels', () => {
     expect(first.parcel.status).toBe('PICKED_UP');
     const last = await (await act({ action: 'deliver', stop: 1, pin: stopPin })).json();
     expect(last.parcel.status).toBe('DELIVERED');
+  });
+});
+
+describe('cancelling', () => {
+  it('a customer can cancel a cooked order that no rider has taken', async () => {
+    const placed = await order(bob, { items: [{ id: coffeeId, quantity: 1 }] });
+    const call = (user: { id: string; role: any }, body: unknown) =>
+      patchOrder(req(`/api/orders/${placed.json.orderId}`, { method: 'PATCH', user, body }), params(placed.json.orderId));
+    expect((await call(shop, { status: 'PREPARING' })).status).toBe(200);
+    expect((await call(shop, { status: 'READY' })).status).toBe(200);
+    expect((await call(bob, { status: 'CANCELLED' })).status).toBe(200);
+    // A rider can no longer take it.
+    expect((await call(rider, { riderId: rider.id, status: 'OUT_FOR_DELIVERY' })).status).toBe(409);
+  });
+
+  it('refuses an order outside opening hours unless it is scheduled', async () => {
+    await RestaurantProfile.updateOne({ restaurantId: shop.id }, { $set: { openingTime: '03:00', closingTime: '03:01' } });
+    const asap = await order(bob, { items: [{ id: coffeeId, quantity: 1 }] });
+    expect(asap.status).toBe(400);
+    expect(asap.json.message).toMatch(/Schedule for later/);
+    await RestaurantProfile.updateOne({ restaurantId: shop.id }, { $set: { openingTime: '00:00', closingTime: '23:59' } });
   });
 });

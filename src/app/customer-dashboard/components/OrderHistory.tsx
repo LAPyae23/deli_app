@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RotateCcw, Star, ChevronDown, ChevronUp, Receipt, X } from 'lucide-react';
+import { RotateCcw, Star, ChevronDown, ChevronUp, Receipt, X, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMMK } from '@/lib/currency';
 
@@ -76,6 +76,11 @@ function StarDisplay({ value }: { value: number }) {
 
 interface OrderHistoryProps {
   onRateRestaurant?: (restaurantName: string) => void;
+}
+
+/** Ask the dashboard to show the live tracker for an order. */
+function trackOrder(orderId: string) {
+  window.dispatchEvent(new CustomEvent('fooddash:track-order', { detail: orderId }));
 }
 
 export default function OrderHistory({ onRateRestaurant }: OrderHistoryProps) {
@@ -263,6 +268,15 @@ export default function OrderHistory({ onRateRestaurant }: OrderHistoryProps) {
                   <span className="text-xs text-muted-foreground">{date}</span>
                 </div>
                 <div className="flex items-center gap-2">
+                  {['PENDING', 'PLACED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(status) && (
+                    <button
+                      type="button"
+                      onClick={() => trackOrder(order._id)}
+                      className="flex items-center gap-1 rounded-lg bg-customer px-2.5 py-1.5 text-xs font-bold text-white active:scale-95"
+                    >
+                      <MapPin className="h-3 w-3" /> Track
+                    </button>
+                  )}
                   {status === 'DELIVERED' && (
                     <>
                       {orderRating == null && (
@@ -380,7 +394,16 @@ export default function OrderHistory({ onRateRestaurant }: OrderHistoryProps) {
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
-                      <div className="flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                      <div className="flex items-center gap-2">
+                        {['PENDING', 'PLACED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(status) && (
+                          <button
+                            type="button"
+                            onClick={() => trackOrder(order._id)}
+                            className="flex items-center gap-1.5 rounded-lg bg-customer px-2.5 py-1.5 text-xs font-bold text-white active:scale-95"
+                          >
+                            <MapPin className="h-3 w-3" /> Track
+                          </button>
+                        )}
                         {status === 'DELIVERED' && (
                           <button
                             type="button"

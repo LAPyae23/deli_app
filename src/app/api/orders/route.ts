@@ -15,7 +15,7 @@ import { getYangonWeather } from '@/lib/weather';
 import { sendPush } from '@/lib/push';
 import { claimPromo, normalizeCode } from '@/lib/promotions';
 import { pointsRedemption } from '@/lib/loyalty';
-import { checkSchedule, yangonMinuteOfDay } from '@/lib/schedule';
+import { checkSchedule, isWithinHours, yangonMinuteOfDay } from '@/lib/schedule';
 import { predictMinutes } from '@/lib/etaModel';
 
 const FALLBACK_COORDS = { lat: 16.8409, lng: 96.1735 };
@@ -260,6 +260,15 @@ export async function POST(request: Request) {
       if (storeStatus === 'CLOSED') {
         return NextResponse.json(
           { success: false, message: 'This restaurant is closed now. You can schedule the order for later.' },
+          { status: 400 }
+        );
+      }
+      if (!isWithinHours(new Date(), storeProfile.openingTime, storeProfile.closingTime)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `This restaurant is open ${storeProfile.openingTime || '09:00'}–${storeProfile.closingTime || '22:00'}. Choose "Schedule for later" to order for when it opens.`,
+          },
           { status: 400 }
         );
       }

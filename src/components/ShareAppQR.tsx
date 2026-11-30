@@ -54,7 +54,7 @@ export default function ShareAppQR({
       </div>
 
       <div className="flex flex-col items-center">
-        <div className="relative rounded-2xl bg-white p-3 shadow-sm">
+        <div className="relative keep-light rounded-2xl bg-white p-3 shadow-sm">
           {appUrl ? (
             <QRCodeSVG
               value={appUrl}

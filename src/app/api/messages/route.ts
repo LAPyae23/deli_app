@@ -3,6 +3,7 @@ import dbConnect from '@/lib/mongodb';
 import Message from '@/models/Message';
 import { SUPPORT_ADMIN_ID, SUPPORT_ADMIN_ROLE } from '@/lib/support';
 import { forbidden, getSession, unauthorized, type Session } from '@/lib/auth';
+import { sendPush } from '@/lib/push';
 
 /** IDs the signed-in user may read or send messages as. */
 function ownMessageIds(session: Session) {
@@ -92,6 +93,22 @@ export async function POST(request: Request) {
       text,
       isRead: false,
     });
+
+    // Tell the receiver (best effort): a push notification opens their app.
+    if (receiverId !== SUPPORT_ADMIN_ID) {
+      const where: Record<string, string> = {
+        CUSTOMER: '/customer-dashboard',
+        RESTAURANT: '/restaurant-vendor-portal',
+        RIDER: '/rider-fleet-dashboard',
+      };
+      const from: Record<string, string> = { CUSTOMER: 'Customer', RESTAURANT: 'Restaurant', RIDER: 'Rider', ADMIN: 'FoodDash' };
+      await sendPush([receiverId], {
+        title: `New message from ${from[senderRole] || 'FoodDash'}`,
+        body: text.slice(0, 120),
+        url: where[receiverRole.toUpperCase()] || '/',
+        tag: `chat-${senderId}-${orderId || ''}`,
+      }).catch(() => {});
+    }
 
     const messagingSupport =
       receiverId === SUPPORT_ADMIN_ID &&

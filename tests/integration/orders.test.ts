@@ -26,8 +26,8 @@ beforeAll(async () => {
   await User.insertMany(
     users.map((u, i) => ({ _id: u.id, firstName: 'T', lastName: String(i), email: `u${i}@t.test`, phone: `0900000${i}`, password: 'x', role: u.role }))
   );
-  await RestaurantProfile.create({ restaurantId: restaurant.id, restaurantName: 'Test Kitchen', storeStatus: 'OPEN', location: pickup });
-  await RestaurantProfile.create({ restaurantId: otherRestaurant.id, restaurantName: 'Other Kitchen', storeStatus: 'OPEN', location: pickup });
+  await RestaurantProfile.create({ restaurantId: restaurant.id, restaurantName: 'Test Kitchen', storeStatus: 'OPEN', openingTime: '00:00', closingTime: '23:59', location: pickup });
+  await RestaurantProfile.create({ restaurantId: otherRestaurant.id, restaurantName: 'Other Kitchen', storeStatus: 'OPEN', openingTime: '00:00', closingTime: '23:59', location: pickup });
   const item = await MenuItem.create({ restaurantId: restaurant.id, name: 'Shan Noodles', category: 'Burmese', price: 4000, stockQuantity: 10, addons: [{ name: 'Egg', extraPrice: 500 }] });
   menuId = String(item._id);
   await CustomerProfile.create({ customerId: customer.id, hasPromo: true, promoCode: 'TEST10', promoDiscountPercent: 10 });

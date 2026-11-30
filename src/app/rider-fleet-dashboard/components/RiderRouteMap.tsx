@@ -17,6 +17,8 @@ interface RiderRouteMapProps {
   restaurantCoords: LatLng;
   customerCoords: LatLng;
   deliveryStatus: DeliveryStatus;
+  /** 'parcel' changes the labels to pickup / recipient. */
+  kind?: 'food' | 'parcel';
 }
 
 function makeDivIcon(html: string, size: [number, number], anchor: [number, number]) {
@@ -117,7 +119,10 @@ export default function RiderRouteMap({
   restaurantCoords,
   customerCoords,
   deliveryStatus,
+  kind = 'food',
 }: RiderRouteMapProps) {
+  const pickupWord = kind === 'parcel' ? 'Pickup point' : 'Restaurant';
+  const dropWord = kind === 'parcel' ? 'Recipient' : 'Customer';
   const isPreview = deliveryStatus === 'PREVIEW';
   const [pickupPath, setPickupPath] = useState<L.LatLngExpression[]>([]);
   const [dropoffPath, setDropoffPath] = useState<L.LatLngExpression[]>([]);
@@ -129,8 +134,8 @@ export default function RiderRouteMap({
   const destinationLabel = isPreview
     ? 'Pickup & drop-off'
     : deliveryStatus === 'ACCEPTED'
-      ? 'Restaurant (Pick-up)'
-      : 'Customer (Drop-off)';
+      ? `${pickupWord} (Pick-up)`
+      : `${dropWord} (Drop-off)`;
 
   useEffect(() => {
     let cancelled = false;
@@ -190,8 +195,8 @@ export default function RiderRouteMap({
 
   const youIcon = useMemo(() => riderIcon(), []);
   const pickupMarker = useMemo(
-    () => storeIcon(deliveryStatus === 'ACCEPTED' ? 'Restaurant' : 'Pickup'),
-    [deliveryStatus]
+    () => storeIcon(kind === 'parcel' ? 'Pickup' : deliveryStatus === 'ACCEPTED' ? 'Restaurant' : 'Pickup'),
+    [deliveryStatus, kind]
   );
   const dropMarker = useMemo(() => dropoffIcon(), []);
 
@@ -249,7 +254,7 @@ export default function RiderRouteMap({
             <p className="truncate text-xs font-medium text-slate-500">
               {isPreview
                 ? 'Full trip preview'
-                : `Heading to ${deliveryStatus === 'ACCEPTED' ? 'Restaurant' : 'Customer'}`}
+                : `Heading to ${deliveryStatus === 'ACCEPTED' ? pickupWord.toLowerCase() : dropWord.toLowerCase()}`}
             </p>
             <p className="truncate text-sm font-semibold text-slate-900">
               {destinationLabel}

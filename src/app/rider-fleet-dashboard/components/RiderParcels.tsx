@@ -2,6 +2,7 @@
 
 import { useT } from '@/lib/i18n';
 import PushOptIn from '@/components/PushOptIn';
+import dynamic from 'next/dynamic';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Loader2, MapPin, Navigation, Package, Phone } from 'lucide-react';
@@ -54,7 +55,7 @@ function currentPosition(): Promise<{ lat: number; lng: number } | null> {
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
       () => resolve(null),
-      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 8_000 }
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 4_000 }
     )
   );
 }
@@ -63,7 +64,22 @@ function currentPosition(): Promise<{ lat: number; lng: number } | null> {
  * Rider side of FoodDash Express: nearby parcel requests (nearest riders
  * first), accept, pick up, deliver with the recipient's PIN.
  */
-export default function RiderParcels({ online }: { online: boolean }) {
+const RiderRouteMap = dynamic(() => import('./RiderRouteMap'), {
+  ssr: false,
+  loading: () => <div className="h-48 animate-pulse rounded-xl bg-muted" />,
+});
+
+export default function RiderParcels({
+  online,
+  onActiveChange,
+  visible = true,
+}: {
+  online: boolean;
+  /** False while another tab is showing: the map is only drawn when visible (Leaflet needs a size). */
+  visible?: boolean;
+  /** Tells the dashboard how many parcels are in progress (for the Home/Routes banner). */
+  onActiveChange?: (count: number) => void;
+}) {
   const [pool, setPool] = useState<RiderParcel[]>([]);
   const [mine, setMine] = useState<RiderParcel[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -72,6 +88,10 @@ export default function RiderParcels({ online }: { online: boolean }) {
   const { t } = useT();
 
   const load = useCallback(async () => {
+    fetch('/api/parcels')
+      .then((r) => r.json())
+      .then((d) => Array.isArray(d?.parcels) && setMine(d.parcels))
+      .catch(() => {});
     const pos = await currentPosition();
     if (pos) lastPos.current = pos;
     const q = new URLSearchParams({ pool: '1' });
@@ -98,6 +118,9 @@ export default function RiderParcels({ online }: { online: boolean }) {
   }, [load]);
 
   const active = mine.filter((p) => p.status === 'ACCEPTED' || p.status === 'PICKED_UP');
+  useEffect(() => {
+    onActiveChange?.(active.length);
+  }, [active.length, onActiveChange]);
 
   // Share live GPS with customers while a parcel is active.
   useEffect(() => {
@@ -172,6 +195,17 @@ export default function RiderParcels({ online }: { online: boolean }) {
                   </div>
                   <p className="text-sm font-bold text-emerald-700">{ks(p.price.riderEarning)}</p>
                 </div>
+                {visible && (
+                  <div className="h-64 overflow-hidden rounded-xl border border-slate-200">
+                    <RiderRouteMap
+                      riderCoords={lastPos.current || p.pickup}
+                      restaurantCoords={p.pickup}
+                      customerCoords={stop.place}
+                      deliveryStatus={toPickup ? 'ACCEPTED' : 'PICKED_UP'}
+                      kind="parcel"
+                    />
+                  </div>
+                )}
                 <p className="text-xs text-slate-700">
                   <MapPin className="mr-1 inline h-3.5 w-3.5 text-rose-500" />
                   {target.address}
@@ -183,6 +217,7 @@ export default function RiderParcels({ online }: { online: boolean }) {
                 </p>
                 <p className="text-xs font-semibold text-slate-700">
                   {t(p.payer === 'SENDER' ? 'rp.collectSender' : 'rp.collectRecipient', { amount: ks(p.price.total) })}
+                  <span className="ml-1 font-normal text-slate-500">· you keep {ks(p.price.riderEarning)}</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <a

@@ -4,7 +4,7 @@ import { useT } from '@/lib/i18n';
 import LanguageToggle from '@/components/LanguageToggle';
 import PushOptIn from '@/components/PushOptIn';
 import { DEFAULT_DELIVERY_FEE_KS } from '@/lib/orderPricing';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Home, ShoppingCart, ClipboardList, LogOut, ChevronLeft, ChevronRight, User } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLogo from '@/components/ui/AppLogo';
@@ -278,6 +278,21 @@ export default function CustomerDashboardPage() {
     profileImage: '',
   });
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  /** An active order whose tracker the customer closed; shown as a pill to reopen it. */
+  const [minimizedOrderId, setMinimizedOrderId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onTrack = (event: Event) => {
+      const id = String((event as CustomEvent<string>).detail || '');
+      if (!id) return;
+      setActiveOrderId(id);
+      setMinimizedOrderId(null);
+      setActiveTab('discover');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('fooddash:track-order', onTrack);
+    return () => window.removeEventListener('fooddash:track-order', onTrack);
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -757,7 +772,10 @@ export default function CustomerDashboardPage() {
               );
             }}
             activeOrderId={activeOrderId}
-            onClearActiveOrder={() => setActiveOrderId(null)}
+            onClearActiveOrder={() => {
+              setMinimizedOrderId(activeOrderId);
+              setActiveOrderId(null);
+            }}
             onRateRestaurant={handleRateRestaurant}
             searchQuery={searchQuery}
             onOpenAiPicks={(lane) =>
@@ -802,6 +820,72 @@ export default function CustomerDashboardPage() {
           );
         })}
       </nav>
+
+      {minimizedOrderId && !activeOrderId && (
+        <MinimizedOrderPill
+          orderId={minimizedOrderId}
+          onOpen={() => {
+            setActiveOrderId(minimizedOrderId);
+            setMinimizedOrderId(null);
+            setActiveTab('discover');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onFinished={() => setMinimizedOrderId(null)}
+        />
+      )}
     </div>
+  );
+}
+
+const PILL_ACTIVE = ['PENDING', 'PLACED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'];
+
+/** Floating "order in progress" button after the tracker was closed; hides once the order is finished. */
+function MinimizedOrderPill({ orderId, onOpen, onFinished }: { orderId: string; onOpen: () => void; onFinished: () => void }) {
+  const [label, setLabel] = useState('');
+  // Keep the latest callback without re-running the polling effect on every render.
+  const finishedRef = useRef(onFinished);
+  finishedRef.current = onFinished;
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const res = await fetch(`/api/orders/${orderId}`, { cache: 'no-store' });
+        const data = await res.json();
+        const status = String(data?.order?.status || '').toUpperCase();
+        if (cancelled) return;
+        if (!PILL_ACTIVE.includes(status)) {
+          finishedRef.current();
+          return;
+        }
+        const words: Record<string, string> = {
+          PENDING: 'Waiting for restaurant',
+          PLACED: 'Waiting for restaurant',
+          PREPARING: 'Being prepared',
+          READY: 'Ready, finding a rider',
+          OUT_FOR_DELIVERY: 'Rider on the way',
+        };
+        setLabel(`${data.order.orderNumber || 'Order'} · ${words[status]}`);
+      } catch {
+        /* keep the last label */
+      }
+    };
+    void check();
+    const id = setInterval(check, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [orderId]);
+
+  if (!label) return null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="fixed bottom-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-customer px-4 py-2.5 text-sm font-bold text-white shadow-lg md:bottom-6"
+    >
+      <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+      {label} · Track
+    </button>
   );
 }

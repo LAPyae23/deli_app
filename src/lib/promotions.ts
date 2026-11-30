@@ -233,11 +233,11 @@ export async function claimPromo(
 export const DEFAULT_CAMPAIGNS = [
   {
     code: 'WELCOME10',
-    description: '10% off your first FoodDash order',
+    description: '10% off one order (up to 3,000 Ks) — welcome to FoodDash',
     kind: 'PERCENT',
     value: 10,
     maxDiscount: 3000,
-    firstOrderOnly: true,
+    firstOrderOnly: false,
     perUserLimit: 1,
   },
   {
@@ -258,8 +258,18 @@ export const DEFAULT_CAMPAIGNS = [
   },
 ] as const;
 
+let defaultsChecked = false;
+
+/** Creates the demo campaigns if missing (each by code, so admin edits are kept). */
 export async function ensureDefaultCampaigns() {
-  const count = await PromoCode.estimatedDocumentCount();
-  if (count > 0) return;
-  await PromoCode.insertMany(DEFAULT_CAMPAIGNS.map((c) => ({ ...c })), { ordered: false }).catch(() => {});
+  if (defaultsChecked) return;
+  defaultsChecked = true;
+  for (const c of DEFAULT_CAMPAIGNS) {
+    await PromoCode.updateOne({ code: c.code }, { $setOnInsert: { ...c } }, { upsert: true }).catch(() => {});
+  }
+  // WELCOME10 used to be first-order-only, so most testers could never use it.
+  await PromoCode.updateOne(
+    { code: 'WELCOME10', firstOrderOnly: true, description: '10% off your first FoodDash order' },
+    { $set: { firstOrderOnly: false, description: DEFAULT_CAMPAIGNS[0].description } }
+  ).catch(() => {});
 }

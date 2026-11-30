@@ -131,6 +131,8 @@ export default function OrderReceiptModal({
   const [promoLabel, setPromoLabel] = useState('');
   const [checkingPromo, setCheckingPromo] = useState(false);
   const [pointsBalance, setPointsBalance] = useState(0);
+  /** Campaign codes this customer can still use, shown as tap-to-apply chips. */
+  const [availableCodes, setAvailableCodes] = useState<Array<{ code: string; label: string; minSubtotal: number }>>([]);
   const [usePoints, setUsePoints] = useState(false);
   const [deliverLater, setDeliverLater] = useState(false);
   const [scheduledAt, setScheduledAt] = useState('');
@@ -201,6 +203,12 @@ export default function OrderReceiptModal({
           promoDiscountPercent: Number(profile.promoDiscountPercent) || 0,
         });
         setPointsBalance(Math.max(0, Number(profile.loyaltyPoints) || 0));
+        fetch('/api/customer/loyalty')
+          .then((r) => r.json())
+          .then((d) => {
+            if (!cancelled && Array.isArray(d?.promos)) setAvailableCodes(d.promos);
+          })
+          .catch(() => {});
       } catch {
         if (!cancelled) {
           setStreakVoucher(null);
@@ -808,9 +816,26 @@ export default function OrderReceiptModal({
                 </button>
               </div>
             )}
-            <p className="text-[11px] text-muted-foreground">
-              Try WELCOME10 (first order), FREEDEL or RAINY500.
-            </p>
+            {availableCodes.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {availableCodes.map((c) => {
+                  const tooSmall = c.minSubtotal > subtotal;
+                  return (
+                    <button
+                      key={c.code}
+                      type="button"
+                      disabled={isPlacing || checkingPromo || tooSmall}
+                      onClick={() => applyPromoCode(c.code)}
+                      title={tooSmall ? `Needs ${c.minSubtotal.toLocaleString()} Ks of food` : c.label}
+                      className="rounded-full border border-dashed border-customer/50 px-2.5 py-1 text-[11px] font-bold text-customer disabled:opacity-40"
+                    >
+                      {c.code} · {c.label}
+                      {tooSmall ? ` (min ${c.minSubtotal.toLocaleString()} Ks)` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 border-t border-border pt-3">

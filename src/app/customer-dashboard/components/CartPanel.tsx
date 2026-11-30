@@ -89,6 +89,46 @@ export default function CartPanel({
     promoDiscountPercent: number;
   } | null>(null);
 
+  // Restaurant open/closed state, to warn before checkout.
+  const [shopStatus, setShopStatus] = useState<
+    Record<string, { name: string; storeStatus: string; openNow: boolean }>
+  >({});
+  useEffect(() => {
+    let cancelled = false;
+    const toMin = (t?: string) => {
+      const [h, m] = String(t || '').split(':').map(Number);
+      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+    };
+    fetch('/api/restaurants?approved=1')
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled || !Array.isArray(d?.restaurants)) return;
+        const now = new Date();
+        const mins = now.getHours() * 60 + now.getMinutes();
+        const map: Record<string, { name: string; storeStatus: string; openNow: boolean }> = {};
+        for (const r of d.restaurants as Array<Record<string, string>>) {
+          const open = toMin(r.openingTime);
+          const close = toMin(r.closingTime);
+          const within =
+            open == null || close == null || open === close
+              ? true
+              : open < close
+                ? mins >= open && mins < close
+                : mins >= open || mins < close;
+          map[String(r.restaurantId)] = {
+            name: r.restaurantName || 'This restaurant',
+            storeStatus: String(r.storeStatus || 'OPEN').toUpperCase(),
+            openNow: within,
+          };
+        }
+        setShopStatus(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -316,6 +356,27 @@ export default function CartPanel({
     if (selectedItems.length === 0) {
       toast.error('Select at least one item to checkout');
       return;
+    }
+    // One order goes to one restaurant: if items from several shops are ticked,
+    // keep only the first shop's items and explain why.
+    const shopKey = (i: CartItem) => i.restaurantId || i.restaurantName || restaurantName || '';
+    const shops = Array.from(new Set(selectedCartItems.map(shopKey)));
+    if (shops.length > 1) {
+      const firstShop = shops[0];
+      setSelectedItems(items.filter((i) => shopKey(i) === firstShop).map((i) => i.id));
+      const name = selectedCartItems.find((i) => shopKey(i) === firstShop)?.restaurantName || 'one restaurant';
+      toast.error(`One order can only be from one restaurant. We kept the items from ${name} — check out, then order the rest.`);
+      return;
+    }
+    // Warn before checkout when the shop is not taking orders right now.
+    const shopId = selectedCartItems[0]?.restaurantId;
+    const info = shopId ? shopStatus[shopId] : undefined;
+    if (info?.storeStatus === 'BUSY') {
+      toast.error(`${info.name} is temporarily not taking orders. Please try again later.`);
+      return;
+    }
+    if (info && (info.storeStatus === 'CLOSED' || !info.openNow)) {
+      toast.warning(`${info.name} is closed now. Choose "Schedule for later" in checkout to order for when it opens.`);
     }
     setPaymentMethod('cash');
     setReceiptOpen(true);
