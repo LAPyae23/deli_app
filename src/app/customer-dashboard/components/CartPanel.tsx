@@ -357,6 +357,12 @@ export default function CartPanel({
       toast.error('Select at least one item to checkout');
       return;
     }
+    // A real address with a map pin is required (no guessing where to deliver).
+    if (!deliveryAddress?.address || !Number.isFinite(Number(deliveryAddress.lat)) || !Number.isFinite(Number(deliveryAddress.lng))) {
+      toast.error('Choose your delivery address on the map first.');
+      onOpenAddressPicker?.();
+      return;
+    }
     // One order goes to one restaurant: if items from several shops are ticked,
     // keep only the first shop's items and explain why.
     const shopKey = (i: CartItem) => i.restaurantId || i.restaurantName || restaurantName || '';
@@ -501,10 +507,10 @@ export default function CartPanel({
                 <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-customer" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                    {deliveryAddress.label || 'Delivery'}
+                    {deliveryAddress.address ? deliveryAddress.label || 'Delivery' : 'No delivery address yet'}
                   </p>
                   <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
-                    {deliveryAddress.address}
+                    {deliveryAddress.address || 'Tap Change to pick where we should deliver.'}
                   </p>
                   {savedAddresses.length > 0 && onDeliveryAddressChange && (
                     <div className="mt-2 flex flex-wrap gap-1.5">

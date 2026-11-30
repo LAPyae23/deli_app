@@ -378,6 +378,10 @@ export default function OrderReceiptModal({
       addressLine: deliveryAddress.address,
     };
 
+    if (!deliveryAddress?.address || !Number.isFinite(Number(deliveryAddress.lat))) {
+      toast.error('Choose your delivery address first (Pick from Map or Use Current Location).');
+      return;
+    }
     let scheduledFor = '';
     if (deliverLater) {
       const at = new Date(scheduledAt);
@@ -869,7 +873,7 @@ export default function OrderReceiptModal({
             {[
               { label: 'Subtotal', value: subtotal },
               { label: 'Delivery fee', value: deliveryFee },
-              { label: 'Platform fee', value: platformFee },
+              ...(platformFee > 0 ? [{ label: 'Platform fee', value: platformFee }] : []),
               { label: 'Tax (8%)', value: tax },
               ...(tipAmount > 0 ? [{ label: 'Rider tip', value: tipAmount }] : []),
             ].map((row) => (
@@ -940,8 +944,10 @@ export default function OrderReceiptModal({
 
               <button
                 type="button"
+                disabled
+                title="Online payment is coming soon"
                 onClick={() => onPaymentMethodChange('bank')}
-                className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all ${
+                className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all cursor-not-allowed opacity-50 ${
                   paymentMethod === 'bank'
                     ? 'border-customer bg-orange-50/60'
                     : 'border-border bg-muted/30'
@@ -964,7 +970,7 @@ export default function OrderReceiptModal({
                   >
                     Bank Pay
                   </p>
-                  <p className="text-xs text-muted-foreground">KBZPay / KPay / Mobile Banking</p>
+                  <p className="text-xs text-muted-foreground">KBZPay / WavePay — coming soon</p>
                 </div>
                 {paymentMethod === 'bank' ? (
                   <CheckCircle2 className="w-5 h-5 text-customer" />

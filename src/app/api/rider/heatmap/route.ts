@@ -157,7 +157,8 @@ async function buildHeatmap() {
     }
 
     const aggregates = Array.from(zones.values()).filter(
-      (z) => z.township !== 'Unknown' || z.orderCount > 0
+      // Orders without a known township are not a place riders can head to.
+      (z) => z.township !== 'Unknown'
     );
 
     if (aggregates.length === 0) {

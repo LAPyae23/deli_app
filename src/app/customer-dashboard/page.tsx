@@ -40,24 +40,14 @@ function splitFullName(fullName: string): { firstName: string; lastName: string 
   return { firstName: parts[0], lastName: parts.slice(1).join(' ') };
 }
 
+/** No address yet: the customer must pick one on the map before checkout. */
 const DEFAULT_DELIVERY: DeliveryAddressInfo = {
-  label: 'HOME',
-  address: 'No. 42, Inya Road, Bahan Township, Yangon',
-  detail: 'Yangon, Myanmar',
-  lat: 16.8409,
-  lng: 96.1735,
+  label: '',
+  address: '',
+  detail: '',
 };
 
-const DEFAULT_SAVED_ADDRESSES: DeliveryAddressInfo[] = [
-  DEFAULT_DELIVERY,
-  {
-    label: 'WORK',
-    address: 'Junction City, Bogyoke Aung San Rd, Pabedan, Yangon',
-    detail: 'Yangon, Myanmar',
-    lat: 16.7794,
-    lng: 96.1566,
-  },
-];
+const DEFAULT_SAVED_ADDRESSES: DeliveryAddressInfo[] = [];
 
 interface TabContentProps {
   activeTab: CustomerTab;
@@ -265,6 +255,11 @@ export default function CustomerDashboardPage() {
   const [collapsed, setCollapsed] = useState(false);
   const { t } = useT();
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
+  // Opening a restaurant (or going back) starts at the top, not where the list was scrolled.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    document.querySelectorAll('main').forEach((el) => el.scrollTo({ top: 0 }));
+  }, [selectedRestaurant?.id]);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartHydrated, setCartHydrated] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddressInfo>(DEFAULT_DELIVERY);

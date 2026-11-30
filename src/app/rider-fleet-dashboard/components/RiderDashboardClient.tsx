@@ -168,7 +168,8 @@ function mapApiOrderToDispatch(raw: Record<string, unknown>): DispatchOrder {
     dropDistance: `${dropKm.toFixed(1)} km`,
     estimatedEarnings:
       deliveryFee > 0 ? Math.round(deliveryFee * 0.9) : Math.max(1500, Math.round(total * 0.12)),
-    estimatedTip: Math.max(0, Math.round(total * 0.05)),
+    // The tip the customer actually added (no guessing).
+    estimatedTip: Math.max(0, Math.round(Number((totals as { tipAmount?: number }).tipAmount ?? raw.tipAmount) || 0)),
     items: itemCount || 1,
     restaurantCoords,
     customerCoords,
@@ -590,7 +591,8 @@ export default function RiderDashboardClient() {
       try {
         // Server returns [] if this rider is Offline
         const params = new URLSearchParams({
-          status: 'PREPARING',
+          // READY = cooked before any rider accepted; it still needs a rider.
+          status: 'PREPARING,READY',
           unassigned: 'true',
           limit: '20',
         });
@@ -1117,7 +1119,7 @@ export default function RiderDashboardClient() {
                 </p>
                 <div className="mt-0.5 flex items-center gap-1">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                  <span className="text-[11px] font-medium text-slate-500 font-tabular">4.92 · 1,247 trips</span>
+                  <span className="text-[11px] font-medium text-slate-500 font-tabular">{profile.vehicle || 'Rider'}</span>
                 </div>
               </div>
             </div>

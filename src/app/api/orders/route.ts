@@ -17,6 +17,7 @@ import { sendPush } from '@/lib/push';
 import { claimPromo, normalizeCode } from '@/lib/promotions';
 import { pointsRedemption } from '@/lib/loyalty';
 import { checkSchedule, isWithinHours, yangonMinuteOfDay } from '@/lib/schedule';
+import { nextSequence } from '@/lib/counters';
 import { predictMinutes } from '@/lib/etaModel';
 
 const FALLBACK_COORDS = { lat: 16.8409, lng: 96.1735 };
@@ -395,11 +396,15 @@ export async function POST(request: Request) {
     });
     const durationMins = learnedMins ?? prepTime + travelMins;
 
+    // Atomic counter: orders placed at the same moment never share a number.
     const [orderSeq, priorCustomerOrders] = await Promise.all([
-      Order.countDocuments(),
+      nextSequence('order-number', async () => {
+        const last = await Order.findOne({ orderNumber: /^#FP-\d+$/ }).sort({ orderNumber: -1 }).select('orderNumber').lean<{ orderNumber?: string }>();
+        return Number(String(last?.orderNumber || '').replace('#FP-', '')) || (await Order.countDocuments());
+      }),
       Order.countDocuments({ customerId }),
     ]);
-    const orderNumber = `#FP-${String(orderSeq + 1).padStart(5, '0')}`;
+    const orderNumber = `#FP-${String(orderSeq).padStart(5, '0')}`;
     const customerOrderCount = priorCustomerOrders + 1;
     const customerTotal = Math.max(0, Math.round(pricing.total - discount - pointsValue));
 
