@@ -292,6 +292,14 @@ const phrasesMy: Record<string, string> = {
   'Under 500 kcal': 'ကယ်လိုရီ 500 အောက်',
   'My points & codes': 'ငါ့ point နှင့် code များ',
   Earnings: 'ဝင်ငွေ',
+  'Order Placed': 'မှာပြီးပြီ',
+  Preparing: 'ချက်နေသည်',
+  'On the Way': 'လမ်းပေါ်ရောက်ပြီ',
+  Delivered: 'ရောက်ပြီ',
+  'Questions about your food?': 'အစားအစာအကြောင်း မေးချင်လား?',
+  'Message restaurant': 'ဆိုင်ကို စာပို့မည်',
+  'Cancel Order': 'Order ဖျက်မည်',
+  Track: 'ခြေရာခံမည်',
 };
 
 const dict: Record<Lang, Record<Key, string>> = { en, my };

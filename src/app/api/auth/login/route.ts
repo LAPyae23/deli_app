@@ -7,7 +7,7 @@ import { SESSION_COOKIE, createSessionToken, sessionCookieOptions, type Role } f
 
 export async function POST(request: Request) {
   try {
-    let body: { email?: string; password?: string; role?: string } = {};
+    let body: { email?: string; password?: string; role?: string; rememberMe?: boolean } = {};
     try {
       const raw = await request.text();
       if (raw.trim()) body = JSON.parse(raw);
@@ -78,7 +78,10 @@ export async function POST(request: Request) {
       userId: String(user._id),
       role: user.role as Role,
     });
-    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
+    // "Remember me" keeps you signed in for 7 days; otherwise until the browser closes.
+    const remember = body?.rememberMe !== false;
+    const cookie = sessionCookieOptions();
+    response.cookies.set(SESSION_COOKIE, token, remember ? cookie : { ...cookie, maxAge: undefined });
     return response;
   } catch (error) {
     console.error('Login error:', error);

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import ChatWidget from '@/components/ChatWidget';
+import { useT } from '@/lib/i18n';
 import { CUSTOMER_TO_RIDER_QUICK_REPLIES } from '@/lib/support';
 
 const LiveTrackerMap = dynamic(() => import('./LiveTrackerMap'), {
@@ -201,6 +202,7 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
   const [sessionId, setSessionId] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
   const [isLive, setIsLive] = useState(false);
+  const { tx } = useT();
   const [restaurantChatOpen, setRestaurantChatOpen] = useState(false);
   const syncedPrepRef = useRef<number | null>(null);
   const logoFetchedFor = useRef<string | null>(null);
@@ -721,7 +723,7 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                               : 'text-muted-foreground'
                         }`}
                       >
-                        {step.label}
+                        {tx(step.label)}
                       </p>
                       {isActive && (
                         <p className="mt-0.5 hidden text-xs text-muted-foreground md:block">
@@ -738,14 +740,14 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
           {order?.restaurantId && (
             <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-6">
               <p className="min-w-0 truncate text-sm text-muted-foreground">
-                Questions about your food? Chat with <span className="font-semibold text-foreground">{order.restaurantName || 'the restaurant'}</span>
+                {tx('Questions about your food?')} <span className="font-semibold text-foreground">{order.restaurantName || 'Restaurant'}</span>
               </p>
               <button
                 type="button"
                 onClick={() => setRestaurantChatOpen(true)}
                 className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-border"
               >
-                <MessageCircle className="h-3.5 w-3.5" /> Message restaurant
+                <MessageCircle className="h-3.5 w-3.5" /> {tx('Message restaurant')}
               </button>
             </div>
           )}
@@ -810,7 +812,7 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                 Cancelling…
               </>
             ) : (
-              'Cancel Order'
+              tx('Cancel Order')
             )}
           </button>
         </div>

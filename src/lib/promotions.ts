@@ -210,8 +210,7 @@ export async function claimPromo(
   if (!taken) return fail('This code has been fully used');
   const giveBackGlobal = () => PromoCode.updateOne({ code: quote.code }, { $inc: { usedCount: -1 } });
 
-  // The unique index on `key` is what stops two parallel orders using one slot: make sure it exists.
-  await PromoRedemption.init();
+  // The unique index on `key` is what stops two parallel orders using one slot (built in dbConnect).
   const used = await PromoRedemption.countDocuments({ code: quote.code, customerId });
   const key = `${quote.code}:${customerId}:${used}`;
   try {

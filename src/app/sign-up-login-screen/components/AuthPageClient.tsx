@@ -109,6 +109,7 @@ export default function AuthPageClient() {
         email: data.email,
         password: data.password,
         role: activeRole, // ဥပမာ - 'RESTAURANT', 'CUSTOMER' စသည်
+        rememberMe: Boolean(data.rememberMe),
       }),
     });
 
@@ -333,7 +334,18 @@ const onSignupSubmit = async (data: SignupForm) => {
                   <input type="checkbox" className="w-4 h-4 rounded border-border accent-primary" {...loginForm.register('rememberMe')} />
                   <span className="text-sm text-muted-foreground">Remember me</span>
                 </label>
-                <button type="button" className="text-sm font-semibold text-primary hover:underline">Forgot password?</button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    toast.info(
+                      'To reset your password, contact FoodDash support or your restaurant/rider admin. After signing in you can change it any time from your profile (Change Password).',
+                      { duration: 8000 }
+                    )
+                  }
+                  className="text-sm font-semibold text-primary hover:underline"
+                >
+                  Forgot password?
+                </button>
               </div>
               <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
                 {isLoading ? (

@@ -14,6 +14,48 @@ if (!cached) {
   cached = (global as any).mongoose = { conn: null, promise: null };
 }
 
+/**
+ * Build every model's indexes once the connection is open. Models are
+ * compiled before we connect (and bufferCommands is off), so Mongoose's own
+ * automatic index build fails silently — without this a fresh database has
+ * no unique indexes (duplicate emails, promo codes used twice, …).
+ */
+async function ensureIndexes() {
+  try {
+    await Promise.all([
+      import('@/models/Order'),
+      import('@/models/User'),
+      import('@/models/CustomerProfile'),
+      import('@/models/RestaurantProfile'),
+      import('@/models/RiderProfile'),
+      import('@/models/MenuItem'),
+      import('@/models/Message'),
+      import('@/models/Parcel'),
+      import('@/models/PromoCode'),
+      import('@/models/PromoRedemption'),
+      import('@/models/GroupOrder'),
+      import('@/models/ErrorLog'),
+      import('@/models/StoredImage'),
+      import('@/models/Approval'),
+      import('@/models/RiderRoute'),
+      import('@/models/SystemConfig'),
+      import('@/lib/rateLimit'),
+      import('@/lib/sharedCache'),
+      import('@/lib/push'),
+    ]);
+    const results = await Promise.allSettled(
+      Object.values(mongoose.models).map((model) => model.createIndexes())
+    );
+    results.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        console.warn(`Index build failed for ${Object.keys(mongoose.models)[i]}:`, r.reason?.message || r.reason);
+      }
+    });
+  } catch (error) {
+    console.warn('Index build skipped:', error);
+  }
+}
+
 async function dbConnect() {
   const readyState = mongoose.connection.readyState;
   // 0 = disconnected, 3 = disconnecting — drop the stale cache so the next
@@ -38,12 +80,7 @@ async function dbConnect() {
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then(async (conn) => {
-      try {
-        const Order = (await import('@/models/Order')).default;
-        await Order.syncIndexes();
-      } catch (error) {
-        console.warn('Order index sync skipped:', error);
-      }
+      await ensureIndexes();
       return conn;
     });
   }
