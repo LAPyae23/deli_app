@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { formatMMK } from '@/lib/currency';
 import ChatWidget from '@/components/ChatWidget';
 import { useNotificationSound } from '@/hooks/useNotificationSound';
+import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 
 type OrderStatus =
   | 'PENDING'
@@ -533,6 +534,12 @@ export default function OrderQueue() {
                       >
                         <User className="h-3.5 w-3.5" />
                         Message Customer
+                        <UnreadBadge
+                          meId={restaurantId}
+                          otherId={order.customerId}
+                          orderId={order.id}
+                          open={activeChat?.orderId === order.id && activeChat.targetId === order.customerId}
+                        />
                       </button>
                     )}
                     {order.riderId && (
@@ -550,6 +557,12 @@ export default function OrderQueue() {
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         Message Rider
+                        <UnreadBadge
+                          meId={restaurantId}
+                          otherId={order.riderId}
+                          orderId={order.id}
+                          open={activeChat?.orderId === order.id && activeChat.targetId === order.riderId}
+                        />
                       </button>
                     )}
                   </div>
@@ -576,6 +589,13 @@ export default function OrderQueue() {
       )}
     </div>
   );
+}
+
+/** Red count of chat messages on this order the restaurant has not opened yet. */
+function UnreadBadge(props: { meId: string | null | undefined; otherId?: string; orderId: string; open: boolean }) {
+  const unread = useUnreadMessages(props.meId || '', props.otherId, props.orderId, props.open);
+  if (unread <= 0) return null;
+  return <span className="ml-1 rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">{unread}</span>;
 }
 
 function ShoppingBagIcon() {

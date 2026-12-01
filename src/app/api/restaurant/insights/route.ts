@@ -182,7 +182,8 @@ export async function GET(request: Request) {
         const vsText = top?.vsOtherWeatherPct != null && Math.abs(top.vsOtherWeatherPct) >= 10
           ? ` (${top.vsOtherWeatherPct > 0 ? '+' : ''}${top.vsOtherWeatherPct}% vs ${wetTomorrow ? 'dry' : 'rainy'} days)`
           : '';
-        const forecastAlert = !top || targetDays < 3
+        const enoughHistory = Boolean(top) && targetDays >= 3;
+        const forecastAlert = !enoughHistory || !top
           ? `${wetTomorrow ? '🌧️ Rain likely' : '☀️ Dry weather'} tomorrow (${chanceText}). Not enough ${wetTomorrow ? 'rainy' : 'dry'}-day sales history yet to suggest prep amounts.`
           : wetTomorrow
             ? `🌧️ Rain likely tomorrow (${chanceText}). On rainy days you sell about ${top.avgPerDay} ${top.name} a day${vsText}. Prepare ${suggestedPrepQty}.`
@@ -205,11 +206,12 @@ export async function GET(request: Request) {
               rainChancePct: rainChance,
               date: live.tomorrow.date,
               source: live.source,
-              topItem: top?.name || null,
-              avgPerDay: top?.avgPerDay ?? 0,
+              // Only suggest amounts once there are 3+ days of this weather to learn from.
+              topItem: enoughHistory ? top?.name || null : null,
+              avgPerDay: enoughHistory ? top?.avgPerDay ?? 0 : 0,
               historyDays: targetDays,
-              suggestedPrepQty,
-              topItems,
+              suggestedPrepQty: enoughHistory ? suggestedPrepQty : 0,
+              topItems: enoughHistory ? topItems : [],
               weatherOrderCounts: weatherTotals,
               alert: forecastAlert,
             },

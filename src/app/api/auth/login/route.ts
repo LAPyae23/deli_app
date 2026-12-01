@@ -29,11 +29,13 @@ export async function POST(request: Request) {
 
     await dbConnect();
 
-    // Brute-force protection: max 30 attempts per IP and 5 wrong passwords
-    // per email in 15 minutes.
+    // Brute-force protection: max 60 wrong logins per IP and 5 wrong passwords
+    // per email in 15 minutes. Only failures count, because many phones in
+    // Myanmar share one carrier IP and successful logins must never lock them out.
     const WINDOW = 15 * 60_000;
     const failKey = `login-fail:${String(email).trim().toLowerCase()}`;
-    const ipLimit = await rateLimit(`login-ip:${clientIp(request)}`, 30, WINDOW);
+    const ipKey = `login-ip-fail:${clientIp(request)}`;
+    const ipLimit = await peekRateLimit(ipKey, 60);
     const fails = await peekRateLimit(failKey, 5);
     if (!ipLimit.allowed || !fails.allowed) {
       const retry = Math.max(ipLimit.allowed ? 0 : ipLimit.retryAfterSec, fails.allowed ? 0 : fails.retryAfterSec);
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
     const user = await User.findOne({ email: { $in: [rawEmail, rawEmail.toLowerCase()] } });
 
     if (!user || user.role !== role) {
-      await rateLimit(failKey, 5, WINDOW);
+      await Promise.all([rateLimit(failKey, 5, WINDOW), rateLimit(ipKey, 60, WINDOW)]);
       return NextResponse.json(
         { success: false, message: 'Invalid credentials or wrong role' },
         { status: 401 }
@@ -57,7 +59,7 @@ export async function POST(request: Request) {
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      await rateLimit(failKey, 5, WINDOW);
+      await Promise.all([rateLimit(failKey, 5, WINDOW), rateLimit(ipKey, 60, WINDOW)]);
       return NextResponse.json(
         { success: false, message: 'Invalid credentials or wrong role' },
         { status: 401 }

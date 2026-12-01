@@ -164,18 +164,13 @@ export async function GET(request: Request) {
     }
 
     if (isDispatchPool) {
-      // Seed / older docs may omit `unassigned` even when no rider is assigned.
+      // Only orders with no rider. riderId is the truth: old seed data can have
+      // `unassigned: true` next to a rider, and offering those fails on accept.
       if (query.$or) {
         query.$and = [{ $or: query.$or }];
         delete query.$or;
       }
-      const unassignedOr = [
-        { unassigned: true },
-        {
-          unassigned: { $exists: false },
-          $or: [{ riderId: { $exists: false } }, { riderId: null }, { riderId: '' }],
-        },
-      ];
+      const unassignedOr = [{ riderId: { $exists: false } }, { riderId: null }, { riderId: '' }];
       if (query.$and) {
         (query.$and as unknown[]).push({ $or: unassignedOr });
       } else {

@@ -147,7 +147,7 @@ export default function PredictiveHeatmap() {
             </div>
             <h3 className="text-lg font-bold text-white">Predictive Demand Heatmap</h3>
             <p className="mt-0.5 text-xs text-white/80">
-              Red zones = orders &gt; {threshold}× riders · surge earnings live
+              Red zones = orders &gt; {threshold}× riders · you get orders faster there
             </p>
           </div>
           <div className="relative flex h-12 w-12 items-center justify-center">
@@ -176,7 +176,7 @@ export default function PredictiveHeatmap() {
           <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-600/5 px-3 py-2 text-[11px] font-semibold text-red-700">
             <Zap className="h-3.5 w-3.5" />
             {imbalanceZones.length} imbalance zone
-            {imbalanceZones.length === 1 ? '' : 's'} — ride there for higher surge pay
+            {imbalanceZones.length === 1 ? '' : 's'} — ride there to get orders faster
           </div>
         )}
 
@@ -237,7 +237,7 @@ export default function PredictiveHeatmap() {
                         {spot.surgeActive && (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                             <Zap className="h-3 w-3" />
-                            {(spot.surgeMultiplier || 1).toFixed(1)}× surge
+                            Busy
                           </span>
                         )}
                       </div>
@@ -270,8 +270,7 @@ export default function PredictiveHeatmap() {
                       {isImbalance && (
                         <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-red-700">
                           <Navigation className="h-3 w-3" />
-                          {spot.earningsHint ||
-                            `Head here for ${(spot.surgeMultiplier || 1.5).toFixed(1)}× surge earnings`}
+                          Head here — more orders than riders
                         </p>
                       )}
                     </div>

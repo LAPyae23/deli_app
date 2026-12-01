@@ -54,7 +54,6 @@ export default function RevenueKPIs() {
 
   const kpis = useMemo(() => {
     const revenue = Number(stats?.revenue) || 0;
-    const periodLower = periodLabel.toLowerCase();
 
     return [
       {
@@ -70,9 +69,9 @@ export default function RevenueKPIs() {
       },
       {
         id: 'kpi-orders',
-        label: `Orders ${periodLabel}`,
+        label: `Delivered ${periodLabel}`,
         value: String(stats?.completedOrders || 0),
-        subValue: `${stats?.totalOrders || 0} total ${periodLower}`,
+        subValue: `out of ${stats?.totalOrders || 0} orders placed`,
         trend: (stats?.completedOrders || 0) > 0 ? 'Live' : '—',
         trendUp: (stats?.completedOrders || 0) > 0,
         icon: ShoppingBag,

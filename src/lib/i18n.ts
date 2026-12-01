@@ -300,6 +300,9 @@ const phrasesMy: Record<string, string> = {
   Delivered: 'ရောက်ပြီ',
   'Questions about your food?': 'အစားအစာအကြောင်း မေးချင်လား?',
   'Message restaurant': 'ဆိုင်ကို စာပို့မည်',
+  'On the way': 'လာနေပါပြီ',
+  'Pickup soon': 'မကြာမီ လာယူပါမည်',
+  'Awaiting rider assignment': 'Rider ရှာနေဆဲ',
   'Cancel Order': 'Order ဖျက်မည်',
   Track: 'ခြေရာခံမည်',
 };

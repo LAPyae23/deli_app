@@ -207,6 +207,20 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
   const [restaurantChatOpen, setRestaurantChatOpen] = useState(false);
   const unreadRestaurant = useUnreadMessages(sessionId, order?.restaurantId, activeOrderId, restaurantChatOpen);
   const unreadRider = useUnreadMessages(sessionId, order?.riderId, activeOrderId, chatOpen);
+  const callRider = async () => {
+    try {
+      const res = await fetch(`/api/orders/${activeOrderId}/contacts`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      const phone = String(data?.rider || '').replace(/[^\d+]/g, '');
+      if (!res.ok || !phone) {
+        toast.error('The rider has no phone number saved. Send a message instead.');
+        return;
+      }
+      window.location.href = `tel:${phone}`;
+    } catch {
+      toast.error('Could not get the phone number. Check your connection.');
+    }
+  };
   const syncedPrepRef = useRef<number | null>(null);
   const logoFetchedFor = useRef<string | null>(null);
 
@@ -740,24 +754,29 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
             </div>
           </div>
 
-          {order?.restaurantId && (
-            <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-6">
-              <p className="min-w-0 truncate text-sm text-muted-foreground">
-                {tx('Questions about your food?')} <span className="font-semibold text-foreground">{order.restaurantName || 'Restaurant'}</span>
-              </p>
-              <button
-                type="button"
-                onClick={() => setRestaurantChatOpen(true)}
-                className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-border"
-              >
-                <MessageCircle className="h-3.5 w-3.5" /> {tx('Message restaurant')}
-                {unreadRestaurant > 0 && (
-                  <span className="ml-1 rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">{unreadRestaurant}</span>
-                )}
-              </button>
-            </div>
-          )}
+        </>
+      )}
 
+      {order?.restaurantId && (
+        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-6">
+          <p className="min-w-0 truncate text-sm text-muted-foreground">
+            {tx('Questions about your food?')} <span className="font-semibold text-foreground">{order.restaurantName || 'Restaurant'}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setRestaurantChatOpen(true)}
+            className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-border"
+          >
+            <MessageCircle className="h-3.5 w-3.5" /> {tx('Message restaurant')}
+            {unreadRestaurant > 0 && (
+              <span className="ml-1 rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">{unreadRestaurant}</span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {!isPending && (
+        <>
           {showRider && (
             <div className="flex items-center justify-between gap-3 border-t border-border px-4 pb-4 pt-3 sm:px-6 sm:pb-5 sm:pt-4">
               <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -769,12 +788,12 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                     {status === 'OUT_FOR_DELIVERY'
                       ? order?.riderName || 'Rider assigned'
                       : status === 'READY' || status === 'PREPARING'
-                        ? 'Awaiting rider assignment'
+                        ? tx('Awaiting rider assignment')
                         : 'Rider assigned'}
                   </p>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground">
-                      {status === 'OUT_FOR_DELIVERY' ? '⭐ 4.9' : 'Pickup soon'}
+                      {status === 'OUT_FOR_DELIVERY' ? tx('On the way') : tx('Pickup soon')}
                     </span>
                   </div>
                 </div>
@@ -783,6 +802,8 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                 <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"
+                    onClick={callRider}
+                    aria-label="Call rider"
                     className="flex items-center gap-1 rounded-lg bg-muted px-2.5 py-2 text-xs font-semibold transition-colors hover:bg-border sm:gap-1.5 sm:px-3"
                   >
                     <Phone className="h-3.5 w-3.5" />

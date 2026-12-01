@@ -245,7 +245,7 @@ async function buildHeatmap() {
           surgeActive: imbalance,
           surgeMultiplier,
           earningsHint: imbalance
-            ? `Surge ${surgeMultiplier.toFixed(1)}× — head here for higher pay`
+            ? `Busy — more orders than riders`
             : 'Normal fares',
           lat: coords.lat,
           lng: coords.lng,
@@ -261,10 +261,10 @@ async function buildHeatmap() {
       [...hotspots].filter((h) => h.imbalance).sort((a, b) => b.demandRatio - a.demandRatio)[0] ||
       hotspots[0];
     let insight =
-      '💡 Zones look balanced. Keep scanning — surge kicks in when orders exceed riders by 2×.';
+      '💡 Zones look balanced. Busy zones show up here when orders outnumber riders 2 to 1.';
 
     if (topImbalance?.imbalance) {
-      insight = `🚨 High demand in ${topImbalance.locationName} — ${topImbalance.activeOrders} live orders vs ${topImbalance.availableRiders} riders (${topImbalance.demandRatio}×). Head there for ${topImbalance.surgeMultiplier.toFixed(1)}× surge earnings!`;
+      insight = `🚨 High demand in ${topImbalance.locationName} — ${topImbalance.activeOrders} live orders vs ${topImbalance.availableRiders} riders (${topImbalance.demandRatio}×). Head there to get orders faster.`;
     }
 
     // Real weather now + how much busier wet hours have been (orders per active hour).
@@ -274,8 +274,8 @@ async function buildHeatmap() {
     if (rain.uplift != null && Math.abs(rain.uplift) >= 0.05) {
       const pct = Math.round(rain.uplift * 100);
       weatherNote = wetNow
-        ? ` 🌧️ It's ${live.now.kind.toLowerCase()} now — orders run ${pct > 0 ? '+' : ''}${pct}% per hour in wet weather. Stay online.`
-        : ` Rain usually brings ${pct > 0 ? '+' : ''}${pct}% more orders per hour.`;
+        ? ` 🌧️ It's ${live.now.kind.toLowerCase()} now — wet weather usually brings ${Math.abs(pct)}% ${pct > 0 ? 'more' : 'fewer'} orders per hour.${pct > 0 ? ' Stay online.' : ''}`
+        : ` Rain usually brings ${Math.abs(pct)}% ${pct > 0 ? 'more' : 'fewer'} orders per hour.`;
     } else if (wetNow) {
       weatherNote = ` 🌧️ It's ${live.now.kind.toLowerCase()} now — ride carefully.`;
     }

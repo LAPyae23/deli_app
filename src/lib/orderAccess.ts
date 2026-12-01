@@ -10,8 +10,9 @@ export type OrderOwnership = {
   status?: unknown;
 };
 
+/** No rider on the order yet. riderId is the truth; the `unassigned` flag can be stale in old data. */
 export function isUnassigned(order: OrderOwnership) {
-  return order.unassigned === true || !String(order.riderId || '').trim();
+  return !String(order.riderId || '').trim();
 }
 
 /** Whether the signed-in user is a party to this order. */

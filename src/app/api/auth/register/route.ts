@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
     await dbConnect();
 
-    const limit = await rateLimit(`register-ip:${clientIp(request)}`, 5, 60 * 60_000);
+    const limit = await rateLimit(`register-ip:${clientIp(request)}`, 30, 60 * 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         { success: false, message: 'Too many sign-ups from this network. Try again later.' },

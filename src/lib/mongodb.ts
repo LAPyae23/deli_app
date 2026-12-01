@@ -81,6 +81,11 @@ async function dbConnect() {
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then(async (conn) => {
       await ensureIndexes();
+      // Old seed data: orders flagged unassigned that already have a rider.
+      await conn.connection.db
+        ?.collection('orders')
+        .updateMany({ unassigned: true, riderId: { $nin: [null, ''], $exists: true } }, { $set: { unassigned: false } })
+        .catch((error: unknown) => console.warn('Order flag repair skipped:', error));
       try {
         const { ensureDemoAccountsReady } = await import('@/lib/demoSetup');
         await ensureDemoAccountsReady();

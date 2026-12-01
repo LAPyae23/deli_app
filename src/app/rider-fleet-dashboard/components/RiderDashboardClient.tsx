@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import AppLogo from '@/components/ui/AppLogo';
 import ChatWidget from '@/components/ChatWidget';
+import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import NotificationBell, { type BellNotificationItem } from '@/components/NotificationBell';
 import AppImage from '@/components/ui/AppImage';
 import Link from 'next/link';
@@ -275,12 +276,41 @@ function ContactRow({
   subtitle,
   label,
   onMessage,
+  orderId,
+  peer,
+  meId,
+  otherId,
+  chatOpen,
 }: {
   title: string;
   subtitle: string;
   label: string;
   onMessage?: () => void;
+  orderId: string;
+  peer: 'customer' | 'restaurant';
+  meId: string;
+  otherId?: string;
+  chatOpen: boolean;
 }) {
+  const unread = useUnreadMessages(meId, otherId, orderId, chatOpen);
+  const [calling, setCalling] = useState(false);
+  const call = async () => {
+    setCalling(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/contacts`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      const phone = String(data?.[peer] || '').replace(/[^\d+]/g, '');
+      if (!res.ok || !phone) {
+        toast.error(data?.message && !res.ok ? data.message : 'No phone number saved. Send a message instead.');
+        return;
+      }
+      window.location.href = `tel:${phone}`;
+    } catch {
+      toast.error('Could not get the phone number. Check your connection.');
+    } finally {
+      setCalling(false);
+    }
+  };
   return (
     <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
       <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">{label}</p>
@@ -292,8 +322,10 @@ function ContactRow({
         <div className="flex shrink-0 gap-2">
           <button
             type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-rider"
-            aria-label="Call"
+            onClick={call}
+            disabled={calling}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-rider disabled:opacity-50"
+            aria-label={`Call ${title}`}
           >
             <Phone className="h-3.5 w-3.5" />
           </button>
@@ -301,10 +333,15 @@ function ContactRow({
             type="button"
             onClick={onMessage}
             disabled={!onMessage}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-rider disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Message"
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-rider disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={unread > 0 ? `Message ${title} (${unread} unread)` : `Message ${title}`}
           >
             <MessageCircle className="h-3.5 w-3.5" />
+            {unread > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">
+                {unread}
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -1469,6 +1506,11 @@ export default function RiderDashboardClient() {
                             label="Pickup from"
                             title={delivery.restaurant}
                             subtitle={delivery.restaurantAddr}
+                            orderId={delivery.id}
+                            peer="restaurant"
+                            meId={sessionId || ''}
+                            otherId={delivery.restaurantId}
+                            chatOpen={chatOpen && chatOrderId === delivery.id && chatPeer === 'restaurant'}
                             onMessage={
                               delivery.restaurantId
                                 ? () => {
@@ -1483,6 +1525,11 @@ export default function RiderDashboardClient() {
                             label="Deliver to"
                             title={delivery.customerName || 'Customer'}
                             subtitle={delivery.customerAddr}
+                            orderId={delivery.id}
+                            peer="customer"
+                            meId={sessionId || ''}
+                            otherId={delivery.customerId}
+                            chatOpen={chatOpen && chatOrderId === delivery.id && chatPeer === 'customer'}
                             onMessage={
                               delivery.customerId
                                 ? () => {

@@ -213,7 +213,7 @@ const onSignupSubmit = async (data: SignupForm) => {
   return (
     <div className="min-h-screen flex bg-background">
       {/* Left Brand Panel */}
-      <div className="hidden lg:flex lg:w-[480px] xl:w-[540px] flex-col relative overflow-hidden bg-foreground text-white">
+      <div className="hidden lg:flex lg:w-[480px] xl:w-[540px] flex-col relative overflow-hidden bg-neutral-900 text-white dark:border-r dark:border-white/10">
         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, var(--primary) 0%, transparent 60%), radial-gradient(circle at 80% 20%, var(--accent) 0%, transparent 50%)' }} />
         <div className="relative z-10 flex flex-col h-full overflow-y-auto p-10">
           <div className="flex items-center gap-3 mb-8">
