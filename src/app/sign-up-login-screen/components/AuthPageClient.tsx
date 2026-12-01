@@ -63,7 +63,7 @@ const ROLE_CONFIG = {
 const DEMO_CREDENTIALS = [
   { role: 'CUSTOMER' as UserRole, email: 'customer.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Customer' },
   { role: 'RESTAURANT' as UserRole, email: 'restaurant.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Restaurant' },
-  { role: 'RIDER' as UserRole, email: 'rider.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Rider (Online)' },
+  { role: 'RIDER' as UserRole, email: 'rider.hlaing.1@test.com', password: 'Test@2026', name: 'Hlaing Rider' },
 ];
 // The admin login is never shown on the page: anyone could take over the platform.
 // Set NEXT_PUBLIC_HIDE_DEMO_LOGINS=1 to hide the demo accounts too (e.g. a real pilot).

@@ -82,7 +82,7 @@ function TasteProfileCard({ profile }: { profile: TasteProfile }) {
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-bold text-foreground">{t('foryou.taste')}</h3>
         <span className="text-[11px] text-muted-foreground">
-          {t('foryou.fromOrders', { n: profile.orderCount })}
+          {profile.orderCount === 1 ? t('foryou.fromOneOrder') : t('foryou.fromOrders', { n: profile.orderCount })}
         </span>
       </div>
 
