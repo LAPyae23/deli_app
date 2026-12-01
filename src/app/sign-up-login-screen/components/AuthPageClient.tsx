@@ -194,8 +194,13 @@ const onSignupSubmit = async (data: SignupForm) => {
     localStorage.setItem('fooddash_session_email', data.email);
     localStorage.setItem('fooddash_session_role', activeRole);
 
-    toast.success('Account created! Please sign in.');
-    setActiveTab('login');
+    // Already signed in by the server: go straight to the dashboard.
+    toast.success(
+      activeRole === 'CUSTOMER'
+        ? 'Welcome to FoodDash!'
+        : 'Account created. An admin will review it — you can set up your profile meanwhile.'
+    );
+    router.push(ROLE_CONFIG[activeRole].route);
   } catch (error: any) {
     toast.error(error.message);
   } finally {
@@ -225,10 +230,10 @@ const onSignupSubmit = async (data: SignupForm) => {
             </p>
             <div className="grid grid-cols-2 gap-4 mb-8">
               {[
-                { icon: Zap, label: 'Real-time Orders', value: 'Live updates' },
-                { icon: Clock, label: 'Avg Delivery', value: '28 minutes' },
-                { icon: Star, label: 'Platform Rating', value: '4.8 / 5.0' },
-                { icon: TrendingUp, label: "Today's GMV", value: '176.8M Ks' },
+                { icon: Zap, label: 'Live tracking', value: 'Rider on the map' },
+                { icon: Clock, label: 'Order ahead', value: 'Schedule up to 3 days' },
+                { icon: Star, label: 'Languages', value: 'မြန်မာ · English' },
+                { icon: TrendingUp, label: 'Payments', value: 'Cash on delivery' },
               ].map((stat) => (
                 <div key={`stat-${stat.label}`} className="bg-white/5 border border-white/10 rounded-xl p-4">
                   <stat.icon className="w-5 h-5 text-primary mb-2" />
@@ -371,12 +376,12 @@ const onSignupSubmit = async (data: SignupForm) => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-semibold text-foreground mb-1.5">First Name</label>
-                  <input type="text" className="input-field" placeholder="Maya" {...signupForm.register('firstName', { required: 'Required' })} />
+                  <input type="text" className="input-field" placeholder="Aung" {...signupForm.register('firstName', { required: 'Required' })} />
                   {signupForm.formState.errors.firstName && <p className="text-xs text-danger mt-1">{signupForm.formState.errors.firstName.message}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-foreground mb-1.5">Last Name</label>
-                  <input type="text" className="input-field" placeholder="Chen" {...signupForm.register('lastName', { required: 'Required' })} />
+                  <input type="text" className="input-field" placeholder="Kyaw" {...signupForm.register('lastName', { required: 'Required' })} />
                   {signupForm.formState.errors.lastName && <p className="text-xs text-danger mt-1">{signupForm.formState.errors.lastName.message}</p>}
                 </div>
               </div>
@@ -387,7 +392,8 @@ const onSignupSubmit = async (data: SignupForm) => {
               </div>
               <div>
                 <label className="block text-sm font-semibold text-foreground mb-1.5">Phone Number</label>
-                <input type="tel" className="input-field" placeholder="+1 (555) 000-0000" {...signupForm.register('phone', { required: 'Required' })} />
+                <input type="tel" inputMode="tel" className="input-field" placeholder="09 7xx xxx xxx" {...signupForm.register('phone', { required: 'Required', validate: (v) => /^(\+?959|09)\d{7,9}$/.test(String(v).replace(/[\s-]/g, '')) || 'Enter a Myanmar mobile number, e.g. 09 7xx xxx xxx' })} />
+                {signupForm.formState.errors.phone && <p className="text-xs text-danger mt-1">{signupForm.formState.errors.phone.message}</p>}
               </div>
               <div>
                 <label className="block text-sm font-semibold text-foreground mb-1.5">Password</label>

@@ -20,6 +20,7 @@ import AppImage from '@/components/ui/AppImage';
 import { formatMMK } from '@/lib/currency';
 import { calculateOrderPricing, DEFAULT_DELIVERY_FEE_KS } from '@/lib/orderPricing';
 import { useT } from '@/lib/i18n';
+import { haversineKm, ROAD_FACTOR } from '@/lib/geo';
 import OrderReceiptModal, { type CheckoutExtras, type PaymentMethod } from './OrderReceiptModal';
 import { placeOrder } from '../services/orderService';
 import type { CartItem, DeliveryAddressInfo, OrderTotals } from '../types';
@@ -91,7 +92,7 @@ export default function CartPanel({
 
   // Restaurant open/closed state, to warn before checkout.
   const [shopStatus, setShopStatus] = useState<
-    Record<string, { name: string; storeStatus: string; openNow: boolean }>
+    Record<string, { name: string; storeStatus: string; openNow: boolean; lat?: number; lng?: number }>
   >({});
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +106,7 @@ export default function CartPanel({
         if (cancelled || !Array.isArray(d?.restaurants)) return;
         const now = new Date();
         const mins = now.getHours() * 60 + now.getMinutes();
-        const map: Record<string, { name: string; storeStatus: string; openNow: boolean }> = {};
+        const map: Record<string, { name: string; storeStatus: string; openNow: boolean; lat?: number; lng?: number }> = {};
         for (const r of d.restaurants as Array<Record<string, string>>) {
           const open = toMin(r.openingTime);
           const close = toMin(r.closingTime);
@@ -119,6 +120,8 @@ export default function CartPanel({
             name: r.restaurantName || 'This restaurant',
             storeStatus: String(r.storeStatus || 'OPEN').toUpperCase(),
             openNow: within,
+            lat: Number((r as unknown as { location?: { lat?: number } }).location?.lat) || undefined,
+            lng: Number((r as unknown as { location?: { lng?: number } }).location?.lng) || undefined,
           };
         }
         setShopStatus(map);
@@ -259,9 +262,15 @@ export default function CartPanel({
   }, [items, restaurantName]);
 
   const subtotal = selectedCartItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  // Same rule as the server: 1,000 Ks + 300 Ks per road km (≈ straight line × 1.3).
+  const cartShop = shopStatus[selectedCartItems[0]?.restaurantId || ''];
+  const tripKm =
+    cartShop?.lat && cartShop?.lng && Number.isFinite(Number(deliveryAddress?.lat))
+      ? Math.round(haversineKm({ lat: cartShop.lat, lng: cartShop.lng }, { lat: Number(deliveryAddress.lat), lng: Number(deliveryAddress.lng) }) * ROAD_FACTOR * 100) / 100
+      : undefined;
   const pricing = calculateOrderPricing({
     subtotal,
-    deliveryFee: selectedCartItems.length > 0 ? DEFAULT_DELIVERY_FEE_KS : 0,
+    ...(tripKm != null ? { distanceKm: tripKm } : { deliveryFee: selectedCartItems.length > 0 ? DEFAULT_DELIVERY_FEE_KS : 0 }),
   });
   const deliveryFee = selectedCartItems.length > 0 ? pricing.deliveryFee : 0;
   const platformFee = selectedCartItems.length > 0 ? pricing.platformFee : 0;

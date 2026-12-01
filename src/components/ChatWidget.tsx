@@ -174,7 +174,7 @@ export default function ChatWidget({
     : [];
 
   return (
-    <div className="fixed bottom-24 right-4 z-50 flex flex-col items-end gap-3 lg:bottom-6 lg:right-6">
+    <div className="fixed bottom-24 right-4 z-[60] flex flex-col items-end gap-3 lg:right-6">
       {isOpen && (
         <div className="flex h-[420px] w-[min(100vw-2rem,360px)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl animate-fade-in">
           <div

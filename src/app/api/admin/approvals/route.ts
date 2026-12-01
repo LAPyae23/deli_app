@@ -48,10 +48,15 @@ export async function GET(request: Request) {
         })),
       ];
 
+      // The list shows the newest few; the badge shows the real total.
+      const [pendingShops, pendingRiderCount] = await Promise.all([
+        RestaurantProfile.countDocuments({ approvalStatus: 'PENDING' }),
+        RiderProfile.countDocuments({ approvalStatus: 'PENDING' }),
+      ]);
       return NextResponse.json({
         success: true,
         approvals,
-        pendingCount: approvals.length,
+        pendingCount: pendingShops + pendingRiderCount,
       });
     }
 

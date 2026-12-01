@@ -1,5 +1,7 @@
 'use client';
 
+import SessionGuard from '@/components/SessionGuard';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -149,6 +151,7 @@ export default function GroupOrderClient({ code }: { code: string }) {
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
+      <SessionGuard role="CUSTOMER" />
       <Link href="/customer-dashboard" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> FoodDash
       </Link>

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import User from '@/models/User';
+import RestaurantProfile from '@/models/RestaurantProfile';
+import RiderProfile from '@/models/RiderProfile';
 import bcrypt from 'bcryptjs';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import { SESSION_COOKIE, createSessionToken, sessionCookieOptions, type Role } from '@/lib/auth';
@@ -29,6 +31,15 @@ export async function POST(request: Request) {
     if (!allowedRoles.has(role)) {
       return NextResponse.json(
         { success: false, message: 'Invalid role' },
+        { status: 400 }
+      );
+    }
+
+    // Myanmar mobile numbers: 09xxxxxxx(x) or +959xxxxxxx(x).
+    const phoneDigits = String(phone).replace(/[\s-]/g, '');
+    if (!/^(\+?959|09)\d{7,9}$/.test(phoneDigits)) {
+      return NextResponse.json(
+        { success: false, message: 'Enter a valid Myanmar phone number (e.g. 09 7xx xxx xxx)' },
         { status: 400 }
       );
     }
@@ -80,14 +91,35 @@ export async function POST(request: Request) {
       firstName,
       lastName,
       email,
-      phone,
+      phone: phoneDigits,
       password: hashedPassword,
       role,
       displayId,
     });
 
+    // Restaurants and riders need admin approval: create their profile as PENDING
+    // so it shows in the admin approval list (and not to customers yet).
+    const fullName = `${firstName} ${lastName}`.trim();
+    if (role === 'RESTAURANT') {
+      await RestaurantProfile.create({
+        restaurantId: String(newUser._id),
+        restaurantName: String(body.restaurantName || fullName).slice(0, 80),
+        approvalStatus: 'PENDING',
+        storeStatus: 'CLOSED',
+      });
+    } else if (role === 'RIDER') {
+      await RiderProfile.create({
+        riderId: String(newUser._id),
+        name: fullName,
+        phone: phoneDigits,
+        approvalStatus: 'PENDING',
+        status: 'Offline',
+      });
+    }
+
     const response = NextResponse.json({
       success: true,
+      approvalStatus: role === 'CUSTOMER' ? 'APPROVED' : 'PENDING',
       userId: newUser._id,
       user: {
         firstName,

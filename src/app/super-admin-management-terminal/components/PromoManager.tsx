@@ -104,26 +104,26 @@ export default function PromoManager() {
         {form.kind !== 'FREE_DELIVERY' && (
           <label className="text-xs font-semibold text-muted-foreground">
             {form.kind === 'PERCENT' ? 'Percent' : 'Amount (Ks)'}
-            <input type="number" className={field} value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
+            <input type="number" className={field} value={form.value || ''} placeholder="0" onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
           </label>
         )}
         {form.kind === 'PERCENT' && (
           <label className="text-xs font-semibold text-muted-foreground">
             Max discount (Ks, 0 = none)
-            <input type="number" className={field} value={form.maxDiscount} onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })} />
+            <input type="number" className={field} value={form.maxDiscount || ''} placeholder="0" onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })} />
           </label>
         )}
         <label className="text-xs font-semibold text-muted-foreground">
           Minimum order (Ks)
-          <input type="number" className={field} value={form.minSubtotal} onChange={(e) => setForm({ ...form, minSubtotal: Number(e.target.value) })} />
+          <input type="number" className={field} value={form.minSubtotal || ''} placeholder="0" onChange={(e) => setForm({ ...form, minSubtotal: Number(e.target.value) })} />
         </label>
         <label className="text-xs font-semibold text-muted-foreground">
           Uses per customer
-          <input type="number" min={1} className={field} value={form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: Number(e.target.value) })} />
+          <input type="number" min={1} className={field} value={form.perUserLimit || ''} placeholder="1" onChange={(e) => setForm({ ...form, perUserLimit: Number(e.target.value) })} />
         </label>
         <label className="text-xs font-semibold text-muted-foreground">
           Total uses (0 = unlimited)
-          <input type="number" min={0} className={field} value={form.totalLimit} onChange={(e) => setForm({ ...form, totalLimit: Number(e.target.value) })} />
+          <input type="number" min={0} className={field} value={form.totalLimit || ''} placeholder="0" onChange={(e) => setForm({ ...form, totalLimit: Number(e.target.value) })} />
         </label>
         <label className="text-xs font-semibold text-muted-foreground">
           Expires

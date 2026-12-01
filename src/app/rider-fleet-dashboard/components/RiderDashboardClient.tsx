@@ -1,5 +1,8 @@
 'use client';
 
+import SessionGuard from '@/components/SessionGuard';
+import ApprovalBanner from '@/components/ApprovalBanner';
+
 import { useT } from '@/lib/i18n';
 import LanguageToggle from '@/components/LanguageToggle';
 import RiderParcels from './RiderParcels';
@@ -340,6 +343,8 @@ export default function RiderDashboardClient() {
   const [sessionId, setSessionId] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
   const [activeParcelCount, setActiveParcelCount] = useState(0);
+  /** Orders this rider declined (or let time out); they are not offered again. */
+  const declinedRef = useRef<Set<string>>(new Set());
   const [chatOrderId, setChatOrderId] = useState<string | null>(null);
   const [chatPeer, setChatPeer] = useState<'customer' | 'restaurant'>('customer');
   const [supportOpen, setSupportOpen] = useState(false);
@@ -610,7 +615,7 @@ export default function RiderDashboardClient() {
         const orders = Array.isArray(data.orders) ? data.orders : [];
         const nextRaw = orders.find((raw: Record<string, unknown>) => {
           const id = String(raw._id ?? '');
-          return id && !takenIds.has(id);
+          return id && !takenIds.has(id) && !declinedRef.current.has(id);
         });
         if (!nextRaw) {
           setIncomingDispatch(null);
@@ -644,7 +649,10 @@ export default function RiderDashboardClient() {
     const interval = setInterval(() => {
       setDispatchTimer((t) => {
         if (t <= 1) {
-          setIncomingDispatch(null);
+          setIncomingDispatch((cur) => {
+            if (cur) declinedRef.current.add(cur.id);
+            return null;
+          });
           toast.error('Dispatch request expired');
           return 30;
         }
@@ -791,6 +799,8 @@ export default function RiderDashboardClient() {
   };
 
   const declineDispatch = () => {
+    // Do not offer the same order again this session.
+    if (incomingDispatch) declinedRef.current.add(incomingDispatch.id);
     setIncomingDispatch(null);
     setDispatchTimer(30);
     toast.info('Dispatch declined');
@@ -1074,6 +1084,8 @@ export default function RiderDashboardClient() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      <SessionGuard role="RIDER" />
+      <ApprovalBanner role="RIDER" />
       <div className="mx-auto flex min-h-screen w-full max-w-6xl lg:gap-0">
 
         {/* ── Desktop sidebar ──────────────────────────────────── */}
@@ -1186,6 +1198,19 @@ export default function RiderDashboardClient() {
           <main className="flex-1 overflow-y-auto scrollbar-hide px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-10">
 
             {/* HOME */}
+            {showDispatch && incomingDispatch && activeTab !== 'routes' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('routes')}
+                className="mb-4 flex w-full animate-pulse items-center justify-between gap-3 rounded-2xl bg-rider px-4 py-3 text-left text-sm font-bold text-white shadow-lg"
+              >
+                <span>
+                  🛵 New delivery request · {incomingDispatch.restaurant} · {formatKyat(incomingDispatch.estimatedEarnings)} — tap to accept ({dispatchTimer}s)
+                </span>
+                <span aria-hidden>→</span>
+              </button>
+            )}
+
             {activeParcelCount > 0 && activeTab !== 'parcels' && (
               <button
                 type="button"

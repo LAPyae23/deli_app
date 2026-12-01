@@ -55,6 +55,15 @@ export async function POST(request: Request) {
     if (body.licensePlate !== undefined) update.licensePlate = body.licensePlate || '';
     if (body.profileImage !== undefined) update.profileImage = body.profileImage || '';
     if (body.vehicleType !== undefined) update.vehicleType = body.vehicleType;
+    if (body.status === 'Online') {
+      const current = await RiderProfile.findOne({ riderId }).select('approvalStatus').lean<{ approvalStatus?: string }>();
+      if (current && current.approvalStatus && current.approvalStatus !== 'APPROVED') {
+        return NextResponse.json(
+          { success: false, message: 'Your rider account is waiting for admin approval.' },
+          { status: 403 }
+        );
+      }
+    }
     if (body.status === 'Online' || body.status === 'Offline') {
       update.status = body.status;
     }

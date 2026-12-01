@@ -46,6 +46,10 @@ export async function GET(request: Request) {
       profile: profile
         ? {
             ...profile,
+            // Fall back to the sign-up name until the customer edits their profile.
+            name:
+              String(profile.name || '').trim() ||
+              `${user?.firstName || ''} ${user?.lastName || ''}`.trim(),
             savedAddresses: Array.isArray(profile.savedAddresses)
               ? profile.savedAddresses
               : [],

@@ -268,6 +268,11 @@ export default function RiderParcels({
                     </button>
                   </div>
                 )}
+                {!toPickup && (
+                  <p className="text-[11px] text-slate-500">
+                    Enter the 4-digit PIN the recipient sees in their FoodDash app (or ask the sender). The button turns on after 4 digits.
+                  </p>
+                )}
               </article>
             );
           })}

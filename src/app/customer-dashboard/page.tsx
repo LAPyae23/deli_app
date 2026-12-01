@@ -1,5 +1,7 @@
 'use client';
 
+import SessionGuard from '@/components/SessionGuard';
+
 import { useT } from '@/lib/i18n';
 import LanguageToggle from '@/components/LanguageToggle';
 import PushOptIn from '@/components/PushOptIn';
@@ -187,14 +189,19 @@ function CustomerTabContent({
               onDismiss={onClearActiveOrder}
             />
           )}
-          <DiscoverHeader />
-          <PushOptInT />
-          <AIRecommendations
-            compactEntry
-            onOpenLane={onOpenAiPicks}
-            township={townshipFromAddress(deliveryAddress?.address)}
-          />
-          <ForYou onSelectRestaurant={onSelectRestaurant} />
+          {/* While searching, show results first instead of the usual sections. */}
+          {!searchQuery.trim() && (
+            <>
+              <DiscoverHeader />
+              <PushOptInT />
+              <AIRecommendations
+                compactEntry
+                onOpenLane={onOpenAiPicks}
+                township={townshipFromAddress(deliveryAddress?.address)}
+              />
+              <ForYou onSelectRestaurant={onSelectRestaurant} />
+            </>
+          )}
           <RestaurantGrid
             onSelectRestaurant={onSelectRestaurant}
             deliveryAddress={deliveryAddress}
@@ -593,6 +600,13 @@ export default function CustomerDashboardPage() {
     { key: 'nav-profile', tab: 'profile', icon: User, label: t('nav.profile'), badge: null },
   ];
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    openByNameRef.current = (name: string) => {
+      if (name) void handleRateRestaurant(name);
+    };
+  });
+
   const handleTabChange = (tab: CustomerTab) => {
     setActiveTab(tab);
     setShowOrderConfirmation(false);
@@ -600,6 +614,19 @@ export default function CustomerDashboardPage() {
       setSelectedRestaurant(null);
     }
   };
+
+  // AI Picks cards (here or on the AI Picks page) ask to open a restaurant by name.
+  const openByNameRef = useRef<(name: string) => void>(() => {});
+  useEffect(() => {
+    const onOpen = (e: Event) => openByNameRef.current(String((e as CustomEvent<string>).detail || ''));
+    window.addEventListener('fooddash:open-restaurant', onOpen);
+    const fromUrl = new URLSearchParams(window.location.search).get('restaurant');
+    if (fromUrl) {
+      window.history.replaceState(null, '', '/customer-dashboard');
+      setTimeout(() => openByNameRef.current(fromUrl), 300);
+    }
+    return () => window.removeEventListener('fooddash:open-restaurant', onOpen);
+  }, []);
 
   const handleRateRestaurant = async (restaurantName: string) => {
     try {
@@ -647,6 +674,7 @@ export default function CustomerDashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-background">
+      <SessionGuard role="CUSTOMER" />
       <aside
         className={`hidden md:flex flex-col bg-card border-r border-border transition-all duration-300 ease-in-out ${
           collapsed ? 'w-16' : 'w-60'

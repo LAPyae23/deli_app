@@ -233,9 +233,27 @@ export default function RestaurantGrid({
       );
   }, [restaurants, deliveryAddress?.lat, deliveryAddress?.lng, maxRadiusKm]);
 
+  // Search also looks inside menus: "noodle" finds every shop that sells noodles.
+  const [dishMatches, setDishMatches] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    const q = (searchQuery || '').trim();
+    if (q.length < 2) {
+      setDishMatches({});
+      return;
+    }
+    const t = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(q)}`)
+        .then((r) => r.json())
+        .then((d) => setDishMatches(d?.dishesByRestaurant || {}))
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
   const filteredRestaurants = nearbyRestaurants.filter((restaurant) => {
     if (!searchQuery) return true;
     const lowerQuery = searchQuery.toLowerCase();
+    if (dishMatches[restaurant.id]) return true;
     return (
       (restaurant.name && restaurant.name.toLowerCase().includes(lowerQuery)) ||
       (restaurant.cuisine && restaurant.cuisine.toLowerCase().includes(lowerQuery)) ||

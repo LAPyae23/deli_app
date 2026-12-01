@@ -10,6 +10,7 @@ import Order from '@/models/Order';
 import { GET as listOrders, POST as placeOrder } from '@/app/api/orders/route';
 import { GET as getOrder, PATCH as patchOrder } from '@/app/api/orders/[id]/route';
 import { params, req } from '../helpers';
+import { haversineKm, ROAD_FACTOR } from '@/lib/geo';
 
 const id = () => new mongoose.Types.ObjectId().toString();
 const customer = { id: id(), role: 'CUSTOMER' as const };
@@ -55,7 +56,10 @@ describe('placing orders', () => {
     const o = await Order.findById(json.orderId).lean<Record<string, any>>();
     expect(o!.items[0].unitPrice).toBe(4000);
     expect(o!.totals.subtotal).toBe(8000);
-    expect(o!.totals.deliveryFee).toBe(2050);
+    // 1,000 Ks + 300 Ks per road km (straight line × 1.3) from the kitchen to the pin.
+    const roadKm = Math.round(haversineKm(pickup, { lat: 16.82, lng: 96.15 }) * ROAD_FACTOR * 100) / 100;
+    expect(o!.totals.deliveryFee).toBe(Math.round(1000 + roadKm * 300));
+    expect(o!.totals.deliveryFee).not.toBe(2050);
     expect(o!.totals.discount).toBe(0);
     expect(o!.customerId).toBe(customer.id);
     expect(o!.restaurantId).toBe(restaurant.id);

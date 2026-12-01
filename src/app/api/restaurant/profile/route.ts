@@ -98,6 +98,15 @@ export async function PATCH(request: Request) {
       );
     }
 
+    if (String(storeStatus) !== 'CLOSED') {
+      const current = await RestaurantProfile.findOne({ restaurantId }).select('approvalStatus').lean<{ approvalStatus?: string }>();
+      if (current && current.approvalStatus && current.approvalStatus !== 'APPROVED') {
+        return NextResponse.json(
+          { success: false, message: 'Your restaurant is waiting for admin approval. You can set up your menu now and open once approved.' },
+          { status: 403 }
+        );
+      }
+    }
     if (!['OPEN', 'BUSY', 'CLOSED'].includes(String(storeStatus))) {
       return NextResponse.json(
         { success: false, message: 'Invalid storeStatus' },

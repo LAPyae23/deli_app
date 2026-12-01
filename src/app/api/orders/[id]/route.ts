@@ -143,6 +143,7 @@ export async function PATCH(
       return forbidden('Accept the order before updating it');
     }
 
+    let statusWasNoOp = false;
     if (session.role !== 'ADMIN') {
       // Drop fields this role is not allowed to change.
       const allowed = new Set(ALLOWED_FIELDS[session.role]);
@@ -154,6 +155,7 @@ export async function PATCH(
       if (body.status != null) {
         const requested = String(body.status).toUpperCase();
         if (requested === currentStatus) {
+          statusWasNoOp = true;
           delete body.status; // no-op
         } else {
           const nextAllowed = STATUS_TRANSITIONS[session.role][currentStatus] || [];
@@ -293,6 +295,11 @@ export async function PATCH(
     }
 
     if (Object.keys(updateData).length === 0) {
+      // Asking for the status the order already has (e.g. "picked up" right
+      // after accepting, which already set OUT_FOR_DELIVERY) is not an error.
+      if (statusWasNoOp) {
+        return NextResponse.json({ success: true, order: existingOrder });
+      }
       return NextResponse.json(
         { success: false, message: 'No valid fields to update' },
         { status: 400 }

@@ -4,6 +4,7 @@ import Order from '@/models/Order';
 import MenuItem from '@/models/MenuItem';
 import RestaurantProfile from '@/models/RestaurantProfile';
 import CustomerProfile from '@/models/CustomerProfile';
+import User from '@/models/User';
 import { forbidden, getSession, unauthorized } from '@/lib/auth';
 import {
   calculateOrderPricing,
@@ -21,6 +22,19 @@ import { nextSequence } from '@/lib/counters';
 import { predictMinutes } from '@/lib/etaModel';
 
 const FALLBACK_COORDS = { lat: 16.8409, lng: 96.1735 };
+
+/** The customer's real name for the restaurant and rider (never the address label). */
+async function customerDisplayName(customerId: string) {
+  const [profile, user] = await Promise.all([
+    CustomerProfile.findOne({ customerId }).select('name').lean<{ name?: string }>(),
+    User.findById(customerId).select('firstName lastName').lean<{ firstName?: string; lastName?: string }>().catch(() => null),
+  ]);
+  return (
+    String(profile?.name || '').trim() ||
+    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
+    'Customer'
+  );
+}
 
 /** A new dispatch is offered to the nearest riders first... */
 const DISPATCH_NEAREST_RIDERS = 3;
@@ -248,9 +262,12 @@ export async function POST(request: Request) {
     // Scheduled delivery time must be inside opening hours; ASAP orders need an open store.
     const storeProfile = body.restaurantId
       ? await RestaurantProfile.findOne({ restaurantId: String(body.restaurantId) })
-          .select('storeStatus openingTime closingTime')
-          .lean<{ storeStatus?: string; openingTime?: string; closingTime?: string }>()
+          .select('storeStatus openingTime closingTime approvalStatus')
+          .lean<{ storeStatus?: string; openingTime?: string; closingTime?: string; approvalStatus?: string }>()
       : null;
+    if (storeProfile?.approvalStatus && storeProfile.approvalStatus !== 'APPROVED') {
+      return NextResponse.json({ success: false, message: 'This restaurant is not open on FoodDash yet' }, { status: 400 });
+    }
     const schedule = checkSchedule(body.scheduledFor, {
       openingTime: storeProfile?.openingTime,
       closingTime: storeProfile?.closingTime,
@@ -326,8 +343,10 @@ export async function POST(request: Request) {
       100_000,
       Math.max(0, Math.round(Number(body.tipAmount ?? body.totals?.tipAmount) || 0))
     );
-    // Delivery fee is computed on the server (client value ignored).
-    const pricing = calculateOrderPricing({ subtotal, tipAmount });
+    // Delivery fee = 1,000 Ks + 300 Ks per road km from the restaurant to the pin (server-side only).
+    const pin = toLatLng(body.deliveryAddress);
+    const tripKm = pin ? Math.round(haversineKm(restaurantCoords, pin) * ROAD_FACTOR * 100) / 100 : undefined;
+    const pricing = calculateOrderPricing({ subtotal, tipAmount, distanceKm: tripKm });
 
     const customerId = session.userId;
 
@@ -439,7 +458,7 @@ export async function POST(request: Request) {
       restaurantName,
       restaurantId,
       customerId,
-      customerName: body.customerName || body.deliveryAddress?.label || 'Customer',
+      customerName: await customerDisplayName(customerId),
       status: 'PENDING',
       items,
       totals,

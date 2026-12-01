@@ -1,5 +1,8 @@
 'use client';
 
+import SessionGuard from '@/components/SessionGuard';
+import ApprovalBanner from '@/components/ApprovalBanner';
+
 import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard, ClipboardList, UtensilsCrossed,
@@ -266,6 +269,7 @@ export default function RestaurantLayout() {
 
   return (
     <div className="flex min-h-screen bg-background">
+      <SessionGuard role="RESTAURANT" />
       <aside
         className={`relative hidden min-h-screen flex-shrink-0 flex-col border-r border-border bg-card transition-all duration-300 ease-in-out md:flex ${
           collapsed ? 'w-16' : 'w-60'
@@ -421,6 +425,7 @@ export default function RestaurantLayout() {
           </div>
         </header>
 
+        <ApprovalBanner role="RESTAURANT" />
         {/* Phones: the sidebar is hidden, so store status, language and sign-out live here. */}
         <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2 md:hidden">
           <div className="min-w-0 flex-1 whitespace-nowrap">

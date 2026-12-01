@@ -81,6 +81,12 @@ async function dbConnect() {
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then(async (conn) => {
       await ensureIndexes();
+      try {
+        const { ensureDemoAccountsReady } = await import('@/lib/demoSetup');
+        await ensureDemoAccountsReady();
+      } catch (error) {
+        console.warn('Demo account setup skipped:', error);
+      }
       return conn;
     });
   }

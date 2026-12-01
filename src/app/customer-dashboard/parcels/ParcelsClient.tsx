@@ -1,5 +1,7 @@
 'use client';
 
+import SessionGuard from '@/components/SessionGuard';
+
 
 import { NOMINATIM_URL } from '@/lib/mapServices';
 import { useT } from '@/lib/i18n';
@@ -143,6 +145,7 @@ function PlaceField({
   const [query, setQuery] = useState(value.address);
   const [results, setResults] = useState<Suggestion[]>([]);
   const [searching, setSearching] = useState(false);
+  const [noResults, setNoResults] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const typed = useRef(false);
 
@@ -158,9 +161,12 @@ function PlaceField({
     const t = setTimeout(async () => {
       setSearching(true);
       try {
-        setResults(await searchPlaces(query.trim()));
+        const found = await searchPlaces(query.trim());
+        setResults(found);
+        setNoResults(found.length === 0);
       } catch {
         setResults([]);
+        setNoResults(true);
       } finally {
         setSearching(false);
       }
@@ -193,6 +199,11 @@ function PlaceField({
           className="w-full rounded-xl border border-border bg-background py-2.5 pl-9 pr-9 text-sm text-foreground outline-none focus:border-customer"
         />
         {searching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
+        {noResults && results.length === 0 && typed.current && !searching && query.trim().length >= 3 && (
+          <p className="mt-1 text-[11px] text-amber-600">
+            No place found for “{query.trim()}”. Try a street or township name (e.g. “Hledan”, “Sule”), or use Pin on map.
+          </p>
+        )}
         {results.length > 0 && (
           <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-border bg-card shadow-lg">
             {results.map((r) => (
@@ -518,6 +529,7 @@ export default function ParcelsClient() {
 
   return (
     <div className="min-h-screen bg-background">
+      <SessionGuard role="CUSTOMER" />
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
           <button

@@ -13,6 +13,7 @@ import {
   Sun,
 } from 'lucide-react';
 import AppImage from '@/components/ui/AppImage';
+import { toast } from 'sonner';
 import { formatMMK } from '@/lib/currency';
 import { getDishImage, AI_PICKS_FALLBACK_ITEMS } from '@/lib/dishImages';
 
@@ -155,10 +156,11 @@ function FeaturedCard({
   const photo = item.image || getDishImage(item.name);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-[240px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:w-[260px] lg:w-auto lg:shrink"
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => (item.restaurantName ? openRestaurant(item) : onClick?.())}
+      className="w-[240px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:w-[260px] lg:w-auto lg:shrink"
     >
       <div className="relative h-32 bg-muted lg:h-40">
         {photo ? (
@@ -188,9 +190,12 @@ function FeaturedCard({
           <p className="truncate text-[11px] text-muted-foreground">{item.restaurantName}</p>
         )}
         <p className="text-[11px] font-medium leading-snug text-muted-foreground">{reason}</p>
-        <p className="text-sm font-bold text-customer font-tabular">{formatMMK(item.price)}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-customer font-tabular">{formatMMK(item.price)}</p>
+          <AddButton item={item} />
+        </div>
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -207,10 +212,81 @@ type LaneDef = {
   reason: string;
 };
 
+const CART_KEY = 'fooddash-customer-cart';
+
+/** Put a recommended dish in the cart (dashboard: live event; other pages: saved cart). */
+function addDishToCart(item: RecItem) {
+  if (!item.restaurantId) {
+    toast.error('Open the restaurant to add this dish');
+    return;
+  }
+  const line = {
+    id: item.id || `rec-${item.name}`,
+    name: item.name,
+    options: '',
+    unitPrice: Number(item.price) || 0,
+    quantity: 1,
+    restaurantId: item.restaurantId,
+    restaurantName: item.restaurantName || '',
+    image: item.image || getDishImage(item.name) || '',
+    imageAlt: item.imageAlt || item.name,
+  };
+  if (window.location.pathname === '/customer-dashboard') {
+    window.dispatchEvent(new CustomEvent('fooddash:add-to-cart', { detail: [line] }));
+  } else {
+    try {
+      const cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]') as Array<typeof line>;
+      const found = cart.find((c) => c.id === line.id);
+      if (found) found.quantity += 1;
+      else cart.push(line);
+      localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    } catch {
+      localStorage.setItem(CART_KEY, JSON.stringify([line]));
+    }
+  }
+  toast.success(`${item.name} added to your cart`);
+}
+
+/** Open the dish's restaurant menu on the dashboard. */
+function openRestaurant(item: RecItem) {
+  if (!item.restaurantName) return;
+  if (window.location.pathname === '/customer-dashboard') {
+    window.dispatchEvent(new CustomEvent('fooddash:open-restaurant', { detail: item.restaurantName }));
+  } else {
+    window.location.href = `/customer-dashboard?restaurant=${encodeURIComponent(item.restaurantName)}`;
+  }
+}
+
+function AddButton({ item }: { item: RecItem }) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        addDishToCart(item);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.stopPropagation();
+          addDishToCart(item);
+        }
+      }}
+      className="inline-flex items-center gap-1 rounded-lg bg-customer px-2.5 py-1 text-xs font-bold text-white hover:opacity-90"
+      aria-label={`Add ${item.name} to cart`}
+    >
+      + Add
+    </span>
+  );
+}
+
 function ItemCard({ item }: { item: RecItem }) {
   const photo = item.image || getDishImage(item.name);
   return (
-    <article className="w-[158px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:w-[172px] lg:w-auto lg:shrink">
+    <article
+      onClick={() => openRestaurant(item)}
+      className="w-[158px] shrink-0 cursor-pointer snap-start overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition hover:shadow-md sm:w-[172px] lg:w-auto lg:shrink"
+    >
       <div className="relative h-24 bg-gradient-to-br from-primary/10 to-accent/10">
         {photo ? (
           <AppImage
@@ -235,7 +311,10 @@ function ItemCard({ item }: { item: RecItem }) {
         {item.restaurantName && (
           <p className="truncate text-[11px] text-muted-foreground">{item.restaurantName}</p>
         )}
-        <p className="text-sm font-bold text-primary font-tabular">{formatMMK(item.price)}</p>
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-sm font-bold text-primary font-tabular">{formatMMK(item.price)}</p>
+          <AddButton item={item} />
+        </div>
       </div>
     </article>
   );

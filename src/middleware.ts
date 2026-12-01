@@ -44,6 +44,7 @@ const API_RULES: Rule[] = [
   { prefix: '/api/images/', methods: ['GET'], access: 'public' },
   { prefix: '/api/push/public-key', methods: ['GET'], access: 'public' },
   { prefix: '/api/menu', methods: ['GET'], access: 'public' },
+  { prefix: '/api/search', methods: ['GET'], access: 'public' },
   { prefix: '/api/recommendations', methods: ['GET'], access: 'public' },
   { prefix: '/api/menu', access: ['RESTAURANT', 'ADMIN'] },
 ];

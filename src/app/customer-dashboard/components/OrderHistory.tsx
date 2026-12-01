@@ -336,7 +336,10 @@ export default function OrderHistory({ onRateRestaurant }: OrderHistoryProps) {
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 {['Order', 'Restaurant', 'Items', 'Total', 'Status', 'Date', 'Rating', 'Actions'].map((h) => (
-                  <th key={`th-${h}`} className="section-label whitespace-nowrap px-4 py-3 text-left">
+                  <th
+                    key={`th-${h}`}
+                    className={`section-label whitespace-nowrap px-4 py-3 text-left ${h === 'Items' || h === 'Date' ? 'hidden xl:table-cell' : ''}`}
+                  >
                     {h}
                   </th>
                 ))}
@@ -359,7 +362,7 @@ export default function OrderHistory({ onRateRestaurant }: OrderHistoryProps) {
                     <td className="whitespace-nowrap px-4 py-3.5 text-sm font-medium text-foreground">
                       {restaurant}
                     </td>
-                    <td className="max-w-[200px] truncate px-4 py-3.5 text-sm text-muted-foreground">
+                    <td className="hidden max-w-[200px] truncate px-4 py-3.5 text-sm text-muted-foreground xl:table-cell">
                       {itemsLabel}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-sm font-semibold text-foreground font-tabular">
@@ -370,7 +373,7 @@ export default function OrderHistory({ onRateRestaurant }: OrderHistoryProps) {
                         {formatStatus(status)}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-sm text-muted-foreground">{date}</td>
+                    <td className="hidden whitespace-nowrap px-4 py-3.5 text-sm text-muted-foreground xl:table-cell">{date}</td>
                     <td className="px-4 py-3.5">
                       {orderRating != null ? (
                         <div className="space-y-1">

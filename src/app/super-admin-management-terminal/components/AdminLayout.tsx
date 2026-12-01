@@ -1,5 +1,7 @@
 'use client';
 
+import SessionGuard from '@/components/SessionGuard';
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard, ShoppingBag, Store, Bike,
@@ -468,6 +470,7 @@ export default function AdminLayout() {
 
   return (
     <div className="flex min-h-screen bg-background">
+      <SessionGuard role="ADMIN" />
       <aside className={`hidden md:flex flex-col bg-card border-r border-border transition-all duration-300 ease-in-out ${collapsed ? 'w-16' : 'w-64'} min-h-screen flex-shrink-0`}>
         <div className={`flex items-center border-b border-border h-16 px-4 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           {!collapsed && (

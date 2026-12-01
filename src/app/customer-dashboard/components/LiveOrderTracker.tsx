@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner';
 import ChatWidget from '@/components/ChatWidget';
 import { useT } from '@/lib/i18n';
+import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import { CUSTOMER_TO_RIDER_QUICK_REPLIES } from '@/lib/support';
 
 const LiveTrackerMap = dynamic(() => import('./LiveTrackerMap'), {
@@ -204,6 +205,8 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
   const [isLive, setIsLive] = useState(false);
   const { tx } = useT();
   const [restaurantChatOpen, setRestaurantChatOpen] = useState(false);
+  const unreadRestaurant = useUnreadMessages(sessionId, order?.restaurantId, activeOrderId, restaurantChatOpen);
+  const unreadRider = useUnreadMessages(sessionId, order?.riderId, activeOrderId, chatOpen);
   const syncedPrepRef = useRef<number | null>(null);
   const logoFetchedFor = useRef<string | null>(null);
 
@@ -748,6 +751,9 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                 className="flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-border"
               >
                 <MessageCircle className="h-3.5 w-3.5" /> {tx('Message restaurant')}
+                {unreadRestaurant > 0 && (
+                  <span className="ml-1 rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">{unreadRestaurant}</span>
+                )}
               </button>
             </div>
           )}
@@ -790,6 +796,9 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Message</span>
+                    {unreadRider > 0 && (
+                      <span className="rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">{unreadRider}</span>
+                    )}
                   </button>
                 </div>
               )}
@@ -845,6 +854,7 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
         open={chatOpen}
         onOpenChange={setChatOpen}
         quickReplies={[...CUSTOMER_TO_RIDER_QUICK_REPLIES]}
+        showLauncher={false}
         accentClassName="bg-customer"
       />
     )}
