@@ -131,6 +131,7 @@ export default function ApprovalQueue({
   };
 
   const reject = async (id: string, name: string, type: ApprovalType) => {
+    if (!window.confirm(`Reject ${name}? They will be told their application was not approved.`)) return;
     try {
       const res = await fetch(`/api/admin/approvals/${id}`, {
         method: 'PATCH',
@@ -193,7 +194,70 @@ export default function ApprovalQueue({
           <p className="text-sm font-medium">Loading approvals…</p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        {/* Phones: one card per application, with the actions in reach. */}
+        <ul className="divide-y divide-border md:hidden">
+          {filtered.length === 0 ? (
+            <li className="px-4 py-12 text-center text-sm text-muted-foreground">No applications in this filter.</li>
+          ) : (
+            filtered.map((item) => {
+              const id = itemKey(item);
+              return (
+                <li key={`m-${id || `${item.type}-${item.name}`}`} className={`px-4 py-3.5 ${item.flagged ? 'bg-danger/5' : ''}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                        {item.flagged && <TriangleAlert className="h-3.5 w-3.5 flex-none text-danger" aria-label="Document irregularity flagged" />}
+                        <span className="truncate">{item.name}</span>
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{item.email}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {[item.township, item.type === 'VENDOR' ? `${item.commissionRate}% commission` : item.vehicleType, formatSubmittedAt(item)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <span className={`status-badge flex-none ${STATUS_STYLES[item.status]}`}>
+                      {item.status.charAt(0) + item.status.slice(1).toLowerCase()}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {item.status === 'PENDING' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => approve(id, item.name, item.type)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-success/15 px-3 py-2 text-xs font-bold text-success"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => reject(id, item.name, item.type)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-danger/10 px-3 py-2 text-xs font-bold text-danger"
+                        >
+                          <X className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </>
+                    )}
+                    {item.type === 'VENDOR' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStatsRestaurant({ id, name: item.name, township: item.township, address: item.address, storeStatus: item.storeStatus })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-admin/25 bg-admin/10 px-3 py-2 text-xs font-semibold text-admin"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5" /> View Stats
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead>
               <tr className="border-b border-border bg-muted/50">
@@ -330,6 +394,7 @@ export default function ApprovalQueue({
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {statsRestaurant ? (

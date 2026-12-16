@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   MessageSquare,
   Send,
   Loader2,
@@ -12,6 +13,8 @@ import {
   Mail,
   BadgeCheck,
   IdCard,
+  Info,
+  X,
 } from 'lucide-react';
 import { useNotificationSound } from '@/hooks/useNotificationSound';
 import { SUPPORT_ADMIN_ID } from '@/lib/support';
@@ -101,6 +104,9 @@ export default function AdminInbox() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
   const [activeContact, setActiveContact] = useState<Conversation | null>(null);
   const [contactProfile, setContactProfile] = useState<ContactProfile | null>(null);
+  // Below xl the contact panel is hidden; this opens it over the chat.
+  const [showInfo, setShowInfo] = useState(false);
+  useEffect(() => setShowInfo(false), [activeContact?.contactId]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -282,7 +288,12 @@ export default function AdminInbox() {
   return (
     <div className="flex h-full min-h-0 bg-background">
       {/* Contacts list */}
-      <aside className="flex w-full max-w-xs flex-col border-r border-border bg-card sm:w-80 lg:max-w-sm">
+      {/* Phones show the list or the open chat, not both squeezed side by side. */}
+      <aside
+        className={`w-full flex-col border-r border-border bg-card md:flex md:w-80 lg:max-w-sm ${
+          activeContact ? 'hidden' : 'flex'
+        }`}
+      >
         <div className="border-b border-border px-4 py-4">
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-admin" />
@@ -385,7 +396,7 @@ export default function AdminInbox() {
       </aside>
 
       {/* Chat window */}
-      <section className="flex min-w-0 flex-1 flex-col bg-background">
+      <section className={`min-w-0 flex-1 flex-col bg-background md:flex ${activeContact ? 'flex' : 'hidden'}`}>
         {!activeContact ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-card">
@@ -399,7 +410,15 @@ export default function AdminInbox() {
           </div>
         ) : (
           <>
-            <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-5 py-4">
+            <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-3 md:px-5 md:py-4">
+              <button
+                type="button"
+                onClick={() => setActiveContact(null)}
+                className="-ml-1 flex h-9 w-9 flex-none items-center justify-center rounded-lg text-muted-foreground hover:bg-muted md:hidden"
+                aria-label="Back to conversations"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-foreground">
                   {activeContact.contactName}
@@ -410,9 +429,19 @@ export default function AdminInbox() {
                   <span className="font-tabular">{activeContact.contactId.slice(-8)}</span>
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowInfo((v) => !v)}
+                aria-expanded={showInfo}
+                className={`ml-auto inline-flex flex-none items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold xl:hidden ${
+                  showInfo ? 'border-admin bg-admin/10 text-admin' : 'border-border text-muted-foreground'
+                }`}
+              >
+                <Info className="h-3.5 w-3.5" /> Contact info
+              </button>
             </header>
 
-            <div className="flex min-h-0 flex-1">
+            <div className="relative flex min-h-0 flex-1">
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6 scrollbar-hide">
                   {isLoadingMessages ? (
@@ -464,7 +493,7 @@ export default function AdminInbox() {
                   <div ref={bottomRef} />
                 </div>
 
-                <div className="sticky bottom-0 border-t border-border bg-card p-4">
+                <div className="sticky bottom-0 border-t border-border bg-card p-3 md:p-4">
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
@@ -498,11 +527,23 @@ export default function AdminInbox() {
               </div>
 
               {/* Contact profile sidebar */}
-              <aside className="hidden w-64 shrink-0 flex-col border-l border-border bg-card xl:flex">
-                <div className="border-b border-border px-4 py-3">
+              <aside
+                className={`shrink-0 flex-col border-l border-border bg-card xl:static xl:z-auto xl:flex xl:w-64 ${
+                  showInfo ? 'absolute inset-0 z-20 flex w-full' : 'hidden'
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-border px-4 py-3">
                   <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                     Contact info
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowInfo(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted xl:hidden"
+                    aria-label="Close contact info"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-4">
                   {profileLoading ? (

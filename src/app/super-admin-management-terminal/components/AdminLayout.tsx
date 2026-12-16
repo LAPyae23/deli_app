@@ -228,7 +228,8 @@ function AdminTabContent({
       );
     case 'messages':
       return (
-        <div className="h-[calc(100vh-4rem)]">
+        // Phones have a taller two-row header (~146px) above the inbox.
+        <div className="h-[calc(100dvh-146px)] md:h-[calc(100vh-4rem)]">
           <AdminInbox />
         </div>
       );
