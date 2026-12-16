@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { gateway } from '@ai-sdk/gateway';
-import { transcribe } from 'ai';
+import { google } from '@ai-sdk/google';
+import { generateText, transcribe } from 'ai';
 import { getSession, unauthorized } from '@/lib/auth';
 import { rateLimit } from '@/lib/rateLimit';
 import { gatewayAvailable } from '@/lib/aiGateway';
@@ -17,11 +18,58 @@ const MAX_BYTES = 1_500_000;
  */
 const MODELS = ['google/gemini-3.5-transcribe', 'openai/gpt-4o-transcribe'] as const;
 
+/** Gemini models (Google AI Studio key, free tier) that accept audio input. */
+const GOOGLE_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash'] as const;
+
+/** The gateway is reachable but cannot be used (no access, or billing not set up). */
+function gatewayUnusable(error: unknown) {
+  const name = error instanceof Error ? error.name : '';
+  const message = error instanceof Error ? error.message : String(error);
+  return /Authentication|Forbidden/i.test(name) || /credit card|billing|insufficient|quota/i.test(message);
+}
+
+/** Speech → text with a Google AI Studio key (no Vercel billing needed). */
+async function transcribeWithGoogle(audio: Uint8Array, mediaType: string): Promise<string> {
+  let lastError: unknown = null;
+  for (const modelId of GOOGLE_MODELS) {
+    try {
+      const { text } = await generateText({
+        model: google(modelId),
+        maxRetries: 1,
+        abortSignal: AbortSignal.timeout(20_000),
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text:
+                  'This is a customer ordering food in Yangon, in Burmese (Myanmar) or English. ' +
+                  'Write down exactly what they said, in the language and script they spoke ' +
+                  '(Burmese in Unicode Myanmar script). Reply with the words only, no notes. ' +
+                  'If nothing is said, reply with nothing.',
+              },
+              { type: 'file', mediaType, data: audio },
+            ],
+          },
+        ],
+      });
+      if (text.trim()) return text.trim();
+    } catch (error) {
+      lastError = error;
+      console.warn(`voice transcribe failed on google/${modelId}`, error instanceof Error ? error.message : error);
+    }
+  }
+  if (lastError) throw lastError;
+  return '';
+}
+
 /** POST /api/voice-order/transcribe (multipart: audio=<blob>) → { success, text } */
 export async function POST(request: Request) {
   const session = getSession(request);
   if (!session) return unauthorized();
-  if (!gatewayAvailable(request)) {
+  const hasGoogleKey = Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY);
+  if (!hasGoogleKey && !gatewayAvailable(request)) {
     return NextResponse.json(
       { success: false, code: 'NO_AI', message: 'Voice recognition is not set up on this server. Please type your order.' },
       { status: 503 }
@@ -49,6 +97,21 @@ export async function POST(request: Request) {
   }
 
   const audio = new Uint8Array(await file.arrayBuffer());
+  const mediaType = (file.type || 'audio/webm').split(';')[0];
+
+  if (hasGoogleKey) {
+    try {
+      const text = await transcribeWithGoogle(audio, mediaType);
+      if (text) return NextResponse.json({ success: true, text: text.slice(0, 500), model: 'google' });
+      return NextResponse.json(
+        { success: false, message: 'Did not hear an order. Speak a little closer to the mic, or type it.' },
+        { status: 422 }
+      );
+    } catch {
+      // fall through to the gateway, if any
+    }
+  }
+
   let lastError: unknown = null;
   for (const modelId of MODELS) {
     try {
@@ -57,10 +120,9 @@ export async function POST(request: Request) {
       if (text) return NextResponse.json({ success: true, text: text.slice(0, 500), model: modelId });
     } catch (error) {
       lastError = error;
-      const name = error instanceof Error ? error.name : '';
-      console.warn(`voice transcribe failed on ${modelId}`, name, error instanceof Error ? error.message : error);
-      // No access to the gateway at all: trying the next model will not help.
-      if (/Authentication|Forbidden/i.test(name)) {
+      console.warn(`voice transcribe failed on ${modelId}`, error instanceof Error ? `${error.name}: ${error.message}` : error);
+      // No access to the gateway (or its billing is not set up): the next model will not help.
+      if (gatewayUnusable(error)) {
         return NextResponse.json(
           { success: false, code: 'NO_AI', message: 'Voice recognition is not set up on this server yet. Please type your order.' },
           { status: 503 }

@@ -54,9 +54,10 @@ export default function VoiceOrder({ open, onClose }: { open: boolean; onClose: 
     typeof window !== 'undefined' &&
     typeof window.MediaRecorder !== 'undefined' &&
     Boolean(navigator.mediaDevices?.getUserMedia);
-  // Browsers cannot recognise Burmese speech (and Firefox none at all), so Burmese
-  // is always recorded and turned into text on the server.
-  const useRecording = canRecord && (speechLang === 'my-MM' || !browserSpeech || forceRecord);
+  // Chrome/Edge/Safari have their own recogniser (Chrome's handles Burmese, my-MM)
+  // and it needs no server AI, so use it first. Browsers without one (Firefox), or
+  // after it fails once, record the clip and turn it into text on the server.
+  const useRecording = canRecord && (!browserSpeech || forceRecord);
   const supported = useRecording || browserSpeech;
 
   useEffect(() => setSpeechLang(lang === 'my' ? 'my-MM' : 'en-US'), [lang]);
