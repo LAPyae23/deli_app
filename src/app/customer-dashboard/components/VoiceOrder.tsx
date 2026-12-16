@@ -42,16 +42,37 @@ export default function VoiceOrder({ open, onClose }: { open: boolean; onClose: 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [speechLang, setSpeechLang] = useState<'my-MM' | 'en-US'>('en-US');
+  const [transcribing, setTranscribing] = useState(false);
+  const [seconds, setSeconds] = useState(0);
   const recRef = useRef<SpeechRec | null>(null);
-  const supported = typeof window !== 'undefined' && Boolean(getRecognizer());
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const timerRef = useRef<number | null>(null);
+  // After the browser's own recogniser fails once, record and transcribe on the server.
+  const [forceRecord, setForceRecord] = useState(false);
+  const browserSpeech = typeof window !== 'undefined' && Boolean(getRecognizer());
+  const canRecord =
+    typeof window !== 'undefined' &&
+    typeof window.MediaRecorder !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia);
+  // Browsers cannot recognise Burmese speech (and Firefox none at all), so Burmese
+  // is always recorded and turned into text on the server.
+  const useRecording = canRecord && (speechLang === 'my-MM' || !browserSpeech || forceRecord);
+  const supported = useRecording || browserSpeech;
 
   useEffect(() => setSpeechLang(lang === 'my' ? 'my-MM' : 'en-US'), [lang]);
   useEffect(() => {
     if (!open) {
       recRef.current?.stop();
+      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       setListening(false);
     }
   }, [open]);
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+    },
+    []
+  );
 
   if (!open) return null;
 
@@ -74,7 +95,69 @@ export default function VoiceOrder({ open, onClose }: { open: boolean; onClose: 
     }
   };
 
+  const stopRecording = () => {
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+  };
+
+  const record = async () => {
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      toast.error('Allow microphone access to order by voice');
+      return;
+    }
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(
+      (t) => MediaRecorder.isTypeSupported?.(t)
+    );
+    const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      setListening(false);
+      const blob = new Blob(chunks, { type: (recorder.mimeType || 'audio/webm').split(';')[0] });
+      if (blob.size < 1500) {
+        toast.error('That was too short. Hold the mic a little longer, or type it.');
+        return;
+      }
+      setTranscribing(true);
+      try {
+        const fd = new FormData();
+        fd.append('audio', blob, 'order.' + (blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'));
+        const res = await fetch('/api/voice-order/transcribe', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(data.message || 'Could not make out what you said. Try again or type it.');
+        setText(data.text);
+        void find(data.text);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Could not make out what you said. Try again or type it.');
+      } finally {
+        setTranscribing(false);
+      }
+    };
+    recorderRef.current = recorder;
+    setResult(null);
+    setSeconds(0);
+    setListening(true);
+    recorder.start();
+    timerRef.current = window.setInterval(() => {
+      setSeconds((n) => {
+        // Short orders only: stop by itself after 15 s.
+        if (n + 1 >= 15) stopRecording();
+        return n + 1;
+      });
+    }, 1000);
+  };
+
   const listen = () => {
+    if (useRecording) {
+      void record();
+      return;
+    }
     const rec = getRecognizer();
     if (!rec) return;
     rec.lang = speechLang;
@@ -89,7 +172,19 @@ export default function VoiceOrder({ open, onClose }: { open: boolean; onClose: 
       void find(heard);
     };
     rec.onerror = (e) => {
-      if (e.error !== 'aborted') toast.error(e.error === 'not-allowed' ? 'Allow microphone access to order by voice' : 'Could not hear you. Try again or type it.');
+      if (e.error === 'aborted') return;
+      if (e.error === 'not-allowed' || e.error === 'audio-capture') {
+        toast.error('Allow microphone access to order by voice');
+      } else if (e.error === 'no-speech') {
+        toast.error('Did not hear anything. Tap the mic and speak, or type it.');
+      } else if (canRecord) {
+        // network / language-not-supported / service-not-allowed: the browser's
+        // recogniser cannot do it, so record and transcribe on the server instead.
+        setForceRecord(true);
+        toast.info('Switched to recording mode. Tap the mic and say your order again.');
+      } else {
+        toast.error('This browser cannot recognise speech. Please type your order.');
+      }
     };
     rec.onend = () => setListening(false);
     recRef.current = rec;
@@ -139,14 +234,30 @@ export default function VoiceOrder({ open, onClose }: { open: boolean; onClose: 
             <>
               <button
                 type="button"
-                onClick={listening ? () => recRef.current?.stop() : listen}
+                disabled={transcribing}
+                onClick={listening ? () => (useRecording ? stopRecording() : recRef.current?.stop()) : listen}
                 className={`flex h-20 w-20 items-center justify-center rounded-full text-white shadow-lg transition ${
                   listening ? 'animate-pulse bg-danger' : 'bg-customer hover:scale-105'
                 }`}
                 aria-label={listening ? 'Stop listening' : 'Start listening'}
               >
-                {listening ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}
+                {transcribing ? (
+                  <Loader2 className="h-8 w-8 animate-spin" />
+                ) : listening ? (
+                  <MicOff className="h-8 w-8" />
+                ) : (
+                  <Mic className="h-8 w-8" />
+                )}
               </button>
+              <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
+                {transcribing
+                  ? tx('Working out what you said…')
+                  : listening
+                    ? useRecording
+                      ? `${tx('Recording… tap again when done')} · ${seconds}s`
+                      : tx('Listening…')
+                    : tx('Tap the mic and say your order')}
+              </p>
               <div className="flex gap-1 rounded-lg bg-muted p-0.5 text-xs">
                 {(['my-MM', 'en-US'] as const).map((l) => (
                   <button key={l} type="button" onClick={() => setSpeechLang(l)} className={`rounded-md px-2.5 py-1 font-semibold ${speechLang === l ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
