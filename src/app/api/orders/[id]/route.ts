@@ -152,6 +152,30 @@ export async function PATCH(
       }
 
       const currentStatus = String(ownedOrder.status || 'PENDING').toUpperCase();
+      // Accepting a dispatch = claiming the order. It only assigns the rider; the order
+      // becomes OUT_FOR_DELIVERY when the rider presses "Mark as picked up".
+      // (Older app versions also sent status OUT_FOR_DELIVERY with the claim: ignore it.)
+      const isRiderClaim =
+        session.role === 'RIDER' && body.riderId != null && String(body.riderId).trim() !== '' && isUnassigned(ownedOrder);
+      if (isRiderClaim) {
+        if (!['PREPARING', 'READY'].includes(currentStatus)) {
+          return NextResponse.json(
+            { success: false, message: 'This order is not ready for riders yet' },
+            { status: 409 }
+          );
+        }
+        delete body.status;
+      }
+      if (
+        session.role === 'CUSTOMER' &&
+        String(body.status || '').toUpperCase() === 'CANCELLED' &&
+        !isUnassigned(ownedOrder)
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'A rider is already on the way to collect your order, so it can no longer be cancelled' },
+          { status: 409 }
+        );
+      }
       if (body.status != null) {
         const requested = String(body.status).toUpperCase();
         if (requested === currentStatus) {
@@ -263,7 +287,7 @@ export async function PATCH(
         );
       }
       // Offline riders cannot accept / be assigned to dispatches
-      if (nextStatus === 'OUT_FOR_DELIVERY') {
+      if (riderId !== '') {
         const rider = await RiderProfile.findOne({ riderId }).select('status').lean();
         if (!rider || String(rider.status) !== 'Online') {
           return NextResponse.json(
@@ -289,14 +313,22 @@ export async function PATCH(
     const becomingDelivered = nextStatus === 'DELIVERED' && !wasDelivered;
     const pricing = pricingFromOrder(existingOrder as unknown as Parameters<typeof pricingFromOrder>[0]);
 
+    const prevStatus = String(existingOrder.status || '').toUpperCase();
+    if (updateData.status === 'PREPARING' && prevStatus !== 'PREPARING') {
+      updateData.preparingAt = new Date();
+    }
+    if (updateData.status === 'OUT_FOR_DELIVERY' && prevStatus !== 'OUT_FOR_DELIVERY') {
+      updateData.pickedUpAt = new Date();
+    }
+
     if (becomingDelivered) {
       updateData.completedAt = new Date();
       updateData.baseRiderFee = pricing.riderEarning;
     }
 
     if (Object.keys(updateData).length === 0) {
-      // Asking for the status the order already has (e.g. "picked up" right
-      // after accepting, which already set OUT_FOR_DELIVERY) is not an error.
+      // Asking for the status the order already has (e.g. pressing "picked up"
+      // twice) is not an error.
       if (statusWasNoOp) {
         return NextResponse.json({ success: true, order: existingOrder });
       }
@@ -319,6 +351,9 @@ export async function PATCH(
     }
     if (updateData.status != null && existingOrder.status != null) {
       filter.status = existingOrder.status;
+    } else if (isClaim && session.role === 'RIDER') {
+      // A claim must still find the order with the kitchen (not cancelled meanwhile).
+      filter.status = { $in: ['PREPARING', 'READY'] };
     }
 
     const updatedOrder = await Order.findOneAndUpdate(filter, { $set: updateData }, { new: true });

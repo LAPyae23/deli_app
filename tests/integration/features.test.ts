@@ -60,7 +60,8 @@ const deliver = async (orderId: string) => {
   const call = (user: { id: string; role: any }, body: unknown) =>
     patchOrder(req(`/api/orders/${orderId}`, { method: 'PATCH', user, body }), params(orderId));
   expect((await call(shop, { status: 'PREPARING' })).status).toBe(200);
-  expect((await call(rider, { riderId: rider.id, status: 'OUT_FOR_DELIVERY' })).status).toBe(200);
+  expect((await call(rider, { riderId: rider.id })).status).toBe(200);
+  expect((await call(rider, { status: 'OUT_FOR_DELIVERY' })).status).toBe(200);
   expect((await call(rider, { status: 'DELIVERED' })).status).toBe(200);
 };
 

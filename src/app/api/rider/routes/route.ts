@@ -182,7 +182,8 @@ export async function GET(request: Request) {
     const [activeOrdersRaw, deliveredTodayRaw] = await Promise.all([
       Order.find({
         riderId,
-        status: 'OUT_FOR_DELIVERY',
+        // Accepted (still at the kitchen) or picked up and on the road.
+        status: { $in: ['PREPARING', 'READY', 'OUT_FOR_DELIVERY'] },
       })
         .select(
           'orderNumber restaurantName customerName status deliveryAddress createdAt updatedAt completedAt'
@@ -220,10 +221,10 @@ export async function GET(request: Request) {
     }
 
     for (const order of activeOrders) {
-      // Active: pickup (not yet delivered) + dropoff. Without a separate
-      // picked-up flag on Order, include pickup for all OUT_FOR_DELIVERY jobs.
+      // Active: the restaurant stop until the rider has picked the food up, then only the drop-off.
+      const pickedUp = String(order.status || '').toUpperCase() === 'OUT_FOR_DELIVERY';
       mappedStops.push(
-        ...buildStopsForOrder(order, { includePickup: true, completed: false })
+        ...buildStopsForOrder(order, { includePickup: !pickedUp, completed: false })
       );
     }
 

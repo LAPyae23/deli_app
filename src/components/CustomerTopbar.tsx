@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, User } from 'lucide-react';
+import { LogOut, Search, User } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemeToggle from '@/components/ThemeToggle';
 import NotificationBell, { type BellNotificationItem } from '@/components/NotificationBell';
@@ -149,20 +149,20 @@ export default function CustomerTopbar({ onProfileClick, onSearch, user }: Custo
               const orderLabel = `Order ${o.orderNumber || ''}`.trim() || 'Order';
               if (status === 'DELIVERED') {
                 return {
-                  id: String(o._id || o.id || o.orderNumber || Math.random()),
+                  id: `${String(o._id || o.id || o.orderNumber)}:${status}`,
                   title: `${orderLabel} arrived`,
                   body: `${restaurant} · Delivered`,
                 };
               }
               if (status === 'CANCELLED') {
                 return {
-                  id: String(o._id || o.id || o.orderNumber || Math.random()),
+                  id: `${String(o._id || o.id || o.orderNumber)}:${status}`,
                   title: `${orderLabel} cancelled`,
                   body: `${restaurant} · Cancelled`,
                 };
               }
               return {
-                id: String(o._id || o.id || o.orderNumber || Math.random()),
+                id: `${String(o._id || o.id || o.orderNumber)}:${status}`,
                 title: orderLabel || 'Active order',
                 body: `${restaurant} · ${status.replace(/_/g, ' ')}`,
               };
@@ -258,6 +258,15 @@ export default function CustomerTopbar({ onProfileClick, onSearch, user }: Custo
             <p className="text-xs text-muted-foreground leading-tight">Customer</p>
           </div>
         </button>
+        {/* Phones have no sidebar, so Sign Out lives here (desktop keeps it in the sidebar). */}
+        <a
+          href="/api/auth/logout"
+          aria-label="Sign Out"
+          title="Sign Out"
+          className="flex items-center justify-center rounded-lg p-2 text-danger transition-colors hover:bg-danger/10 md:hidden"
+        >
+          <LogOut className="h-5 w-5" />
+        </a>
       </div>
     </header>
   );

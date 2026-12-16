@@ -19,6 +19,8 @@ type NotificationBellProps = {
   items?: BellNotificationItem[];
 };
 
+const SEEN_KEY = 'fooddash:bell-seen';
+
 export default function NotificationBell({
   className = 'relative rounded-lg p-2 transition-colors hover:bg-muted',
   iconClassName = 'h-5 w-5 text-muted-foreground',
@@ -29,11 +31,46 @@ export default function NotificationBell({
   const [open, setOpen] = useState(false);
   const [bellPop, setBellPop] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const prevCountRef = useRef(items.length);
   const hasItems = items.length > 0;
 
+  // Ids the user has already seen (opened the bell while they were listed). Kept in
+  // localStorage so the red count stays cleared after a reload; the list itself stays.
+  const [seen, setSeen] = useState<Set<string>>(() => new Set());
   useEffect(() => {
-    const next = items.length;
+    try {
+      const raw = window.localStorage.getItem(SEEN_KEY);
+      if (raw) setSeen(new Set(JSON.parse(raw) as string[]));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const unseen = items.filter((i) => !seen.has(i.id)).length;
+  const prevCountRef = useRef(unseen);
+
+  const markAllSeen = () => {
+    if (!items.length) return;
+    setSeen((prev) => {
+      const next = new Set(prev);
+      items.forEach((i) => next.add(i.id));
+      // Keep the stored list small: only the newest 200 ids.
+      const arr = Array.from(next).slice(-200);
+      try {
+        window.localStorage.setItem(SEEN_KEY, JSON.stringify(arr));
+      } catch {
+        /* ignore */
+      }
+      return new Set(arr);
+    });
+  };
+
+  // While the panel is open, anything that arrives counts as seen too.
+  useEffect(() => {
+    if (open) markAllSeen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, items]);
+
+  useEffect(() => {
+    const next = unseen;
     if (next > prevCountRef.current) {
       setBellPop(true);
       const timeout = window.setTimeout(() => setBellPop(false), 400);
@@ -41,7 +78,7 @@ export default function NotificationBell({
       return () => window.clearTimeout(timeout);
     }
     prevCountRef.current = next;
-  }, [items.length]);
+  }, [unseen]);
 
   useEffect(() => {
     if (!open) return;
@@ -82,9 +119,9 @@ export default function NotificationBell({
             bellPop ? 'scale-125' : 'scale-100'
           }`}
         />
-        {items.length > 0 && (
+        {unseen > 0 && (
           <span className="absolute -top-1.5 -right-1.5 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-card animate-bounce">
-            {items.length}
+            {unseen}
           </span>
         )}
       </button>

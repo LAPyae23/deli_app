@@ -491,6 +491,14 @@ export default function OrderReceiptModal({
                   {slipPayment === 'cash' ? 'Cash on Delivery' : 'Bank Pay (KBZPay / KPay)'}
                 </span>
               </div>
+              {slipPayment === 'cash' && (
+                <div className="flex justify-between text-sm gap-3">
+                  <span className="text-muted-foreground">{tx('Status')}</span>
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                    {tx('Not paid yet')} · {tx('Pay on delivery')}
+                  </span>
+                </div>
+              )}
 
               <div className="border-t border-dashed border-border pt-3 space-y-2">
                 {slipItems.map((item) => (
@@ -1009,7 +1017,9 @@ export default function OrderReceiptModal({
                 Placing order…
               </span>
             ) : (
-              `Confirm Payment & Place Order · ${formatMoney(grandTotal)}`
+              paymentMethod === 'cash'
+                ? `${tx('Place Order')} · ${formatMoney(grandTotal)} · ${tx('Pay on delivery')}`
+                : `${tx('Place Order')} · ${formatMoney(grandTotal)}`
             )}
           </button>
         </div>

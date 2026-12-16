@@ -72,11 +72,13 @@ async function dbConnect() {
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
-      maxPoolSize: 8,
-      minPoolSize: 1,
+      // Free Atlas (M0) allows ~500 connections in total and Vercel can run many
+      // instances at once, so each instance keeps a small pool and lets idle ones go.
+      maxPoolSize: 4,
+      minPoolSize: 0,
       serverSelectionTimeoutMS: 8000,
       socketTimeoutMS: 45000,
-      maxIdleTimeMS: 30_000,
+      maxIdleTimeMS: 10_000,
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then(async (conn) => {

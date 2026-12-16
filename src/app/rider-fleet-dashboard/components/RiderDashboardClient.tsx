@@ -806,8 +806,8 @@ export default function RiderDashboardClient() {
       const res = await fetch(`/api/orders/${incomingDispatch.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
+        // Accepting only assigns this rider. "Mark as Picked Up" moves it to OUT_FOR_DELIVERY.
         body: JSON.stringify({
-          status: 'OUT_FOR_DELIVERY',
           riderId: localStorage.getItem('fooddash_session_id') || 'unknown',
           riderName: profile.name.trim() || 'Rider',
           riderCoords: incomingDispatch.restaurantCoords,

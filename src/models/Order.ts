@@ -12,6 +12,11 @@ const OrderSchema = new mongoose.Schema(
     prepTime: { type: Number, default: 15 },
     // Rider on-road travel time (minutes)
     travelMins: { type: Number, default: 15 },
+    // When the kitchen accepted (status → PREPARING); the prep countdown runs from here.
+    preparingAt: { type: Date },
+    // When the rider actually collected the food (status → OUT_FOR_DELIVERY).
+    // Accepting a dispatch only assigns the rider; it no longer means "out for delivery".
+    pickedUpAt: { type: Date },
     restaurantCoords: {
       lat: { type: Number },
       lng: { type: Number },

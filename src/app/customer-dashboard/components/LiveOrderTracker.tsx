@@ -55,6 +55,8 @@ type TrackedOrder = {
   prepTime?: number;
   travelMins?: number;
   durationMins?: number;
+  preparingAt?: string;
+  pickedUpAt?: string;
   items?: Array<{ name?: string; quantity?: number }>;
   restaurantCoords?: { lat?: number; lng?: number };
   deliveryAddress?: { lat?: number; lng?: number; address?: string };
@@ -289,8 +291,16 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
           const travelFromOrder = Number(nextOrder?.travelMins);
           const etaFromOrder = computeEtaMinutes(nextOrder);
 
-          if (status === 'PREPARING' || status === 'READY' || status === 'PENDING' || status === 'PLACED') {
-            const totalEta = etaFromOrder * 60;
+          if (status === 'PREPARING') {
+            // Count down exactly the prep time the kitchen chose, from the moment it accepted.
+            const prepMins = Number(nextOrder?.prepTime);
+            const startedMs = nextOrder?.preparingAt ? new Date(nextOrder.preparingAt).getTime() : NaN;
+            const totalPrep = (Number.isFinite(prepMins) && prepMins > 0 ? prepMins : 15) * 60;
+            const elapsed = Number.isFinite(startedMs) ? Math.max(0, (Date.now() - startedMs) / 1000) : 0;
+            const remaining = Math.max(0, Math.round(totalPrep - elapsed));
+            setEtaSeconds((prev) => (Math.abs(prev - remaining) > 30 ? remaining : prev));
+          } else if (status === 'READY' || status === 'PENDING' || status === 'PLACED') {
+            const totalEta = (status === 'READY' ? 0 : etaFromOrder) * 60;
             if (syncedPrepRef.current !== totalEta) {
               syncedPrepRef.current = totalEta;
               setEtaSeconds(totalEta);
@@ -433,7 +443,7 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
   const status = (order?.status || 'PENDING').toUpperCase();
   const isPending = status === 'PENDING' || status === 'PLACED';
   const canCancel =
-    status === 'PENDING' || status === 'PLACED' || status === 'PREPARING' || (status === 'READY' && !order?.riderId);
+    !order?.riderId && (status === 'PENDING' || status === 'PLACED' || status === 'PREPARING' || status === 'READY');
   const isRejected = status === 'REJECTED' || status === 'CANCELLED';
   const activeStepIndex = statusToStepIndex(status);
   const showRider = status === 'OUT_FOR_DELIVERY' || status === 'READY' || status === 'PREPARING';
@@ -630,14 +640,25 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-          {!isPending && (
+          {!isPending && status === 'READY' && (
+            <div className="text-right">
+              <p className="text-white/70 text-xs">{tx('Food is ready')}</p>
+              <p className="text-white font-bold text-sm sm:text-base">{tx('Waiting for pickup')}</p>
+            </div>
+          )}
+          {!isPending && status !== 'READY' && (
             <div className="text-right">
               <p className="text-white/70 text-xs">
-                Arrives in
+                {status === 'PREPARING' ? tx('Food ready in') : tx('Arrives in')}
               </p>
               <p className="text-white font-bold text-lg sm:text-xl font-tabular">
                 {String(etaMinutes).padStart(2, '0')}:{String(etaSecsRem).padStart(2, '0')}
               </p>
+              {status === 'PREPARING' && Number(order?.travelMins) > 0 && (
+                <p className="text-white/70 text-[10px]">
+                  + ~{Math.round(Number(order?.travelMins))} {tx('min delivery ride')}
+                </p>
+              )}
             </div>
           )}
           <button
@@ -785,20 +806,22 @@ export default function LiveOrderTracker({ activeOrderId, onDismiss }: LiveOrder
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">
-                    {status === 'OUT_FOR_DELIVERY'
+                    {order?.riderId
                       ? order?.riderName || 'Rider assigned'
-                      : status === 'READY' || status === 'PREPARING'
-                        ? tx('Awaiting rider assignment')
-                        : 'Rider assigned'}
+                      : tx('Awaiting rider assignment')}
                   </p>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground">
-                      {status === 'OUT_FOR_DELIVERY' ? tx('On the way') : tx('Pickup soon')}
+                      {status === 'OUT_FOR_DELIVERY'
+                        ? tx('On the way')
+                        : order?.riderId
+                          ? tx('Heading to the restaurant')
+                          : tx('Pickup soon')}
                     </span>
                   </div>
                 </div>
               </div>
-              {status === 'OUT_FOR_DELIVERY' && (
+              {(status === 'OUT_FOR_DELIVERY' || Boolean(order?.riderId)) && (
                 <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"

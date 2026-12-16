@@ -502,17 +502,24 @@ export default function OrderQueue() {
                   </div>
                 )}
 
-                {isActive && order.status === 'READY' && (
+                {isActive && (order.status === 'PREPARING' || order.status === 'READY') && order.riderId && (
+                  <div className="mt-2 flex items-center gap-1.5 text-xs text-rider font-semibold">
+                    <Bike className="w-3.5 h-3.5" />
+                    {order.riderName || 'Rider'} accepted · coming to pick up
+                  </div>
+                )}
+
+                {isActive && order.status === 'READY' && !order.riderId && (
                   <div className="flex items-center gap-1.5 text-xs text-success font-semibold mb-3">
                     <AlertCircle className="w-3.5 h-3.5" />
-                    Waiting for rider pickup
+                    Ready · waiting for a rider to accept
                   </div>
                 )}
 
                 {isActive && order.status === 'OUT_FOR_DELIVERY' && (
                   <div className="flex items-center gap-1.5 text-xs text-rider font-semibold mb-3">
                     <Bike className="w-3.5 h-3.5" />
-                    Out for delivery
+                    Picked up · out for delivery
                     {order.riderName ? ` · ${order.riderName}` : ''}
                   </div>
                 )}

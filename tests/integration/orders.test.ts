@@ -119,6 +119,9 @@ describe('order access and status rules', () => {
     expect((await patch(restaurant, { status: 'READY' })).status).toBe(409);
     expect((await patch(otherRestaurant, { status: 'PREPARING' })).status).toBe(403);
     expect((await patch(restaurant, { status: 'PREPARING', prepTime: 20 })).status).toBe(200);
+    const prep = await Order.findById(oid).lean<Record<string, any>>();
+    expect(prep!.prepTime).toBe(20);
+    expect(prep!.preparingAt).toBeTruthy();
     expect((await patch(restaurant, { status: 'READY' })).status).toBe(200);
 
     const results = await Promise.all(
@@ -129,6 +132,19 @@ describe('order access and status rules', () => {
     expect(codes.filter((c) => c === 409)).toHaveLength(riders.length - 1);
 
     const winner = riders[results.findIndex((r) => r.status === 200)];
+    // Accepting only assigns the rider: the order is not "out for delivery" yet.
+    const claimed = await Order.findById(oid).lean<Record<string, any>>();
+    expect(claimed!.status).toBe('READY');
+    expect(claimed!.riderId).toBe(winner.id);
+    expect(claimed!.pickedUpAt).toBeFalsy();
+    // The customer can no longer cancel once a rider is coming.
+    expect((await patch(customer, { status: 'CANCELLED' })).status).toBe(409);
+    // Skipping pickup is refused; "Mark as picked up" moves it on and records the time.
+    expect((await patch(winner, { status: 'DELIVERED' })).status).toBe(409);
+    expect((await patch(winner, { status: 'OUT_FOR_DELIVERY' })).status).toBe(200);
+    const picked = await Order.findById(oid).lean<Record<string, any>>();
+    expect(picked!.status).toBe('OUT_FOR_DELIVERY');
+    expect(picked!.pickedUpAt).toBeTruthy();
     expect((await patch(winner, { status: 'DELIVERED', tipAmount: 999999 })).status).toBe(200);
     const done = await Order.findById(oid).lean<Record<string, any>>();
     expect(done!.status).toBe('DELIVERED');
