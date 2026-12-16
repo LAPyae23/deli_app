@@ -227,7 +227,7 @@ export default function OrderQueue() {
 
   const patchOrder = async (
     orderId: string,
-    body: { status: string; prepTime?: number }
+    body: { status: string; prepTime?: number; cancelReason?: string }
   ) => {
     const res = await fetch(`/api/orders/${orderId}`, {
       method: 'PATCH',
@@ -249,7 +249,9 @@ export default function OrderQueue() {
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'PREPARING', prepTime } : o))
       );
-      toast.success(`Order accepted — ${prepTime} min prep time set`);
+      const num = orders.find((o) => o.id === orderId)?.orderNumber || 'Order';
+      toast.success(`${num} accepted — ${prepTime} min prep time set`);
+      window.dispatchEvent(new Event('fooddash:restaurant-orders-changed'));
       setOpenPrepSelect(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to accept order');
@@ -259,13 +261,21 @@ export default function OrderQueue() {
   };
 
   const rejectOrder = async (orderId: string, orderNumber: string) => {
+    // Rejecting cannot be undone and the customer is told at once, so a stray tap on a
+    // phone must not do it: ask first, and let the shop say why.
+    const reason = window.prompt(
+      `Reject order ${orderNumber}? The customer will be told and this cannot be undone.\n\nReason (optional):`,
+      'Sorry, we are too busy right now'
+    );
+    if (reason === null) return;
     setUpdatingId(orderId);
     try {
-      await patchOrder(orderId, { status: 'REJECTED' });
+      await patchOrder(orderId, { status: 'REJECTED', cancelReason: reason.trim().slice(0, 200) });
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'REJECTED' } : o))
       );
       toast.info(`Order ${orderNumber} has been rejected`);
+      window.dispatchEvent(new Event('fooddash:restaurant-orders-changed'));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to reject order');
     } finally {
@@ -445,7 +455,7 @@ export default function OrderQueue() {
                         <ChevronDown className="w-3.5 h-3.5" />
                       </button>
                       {openPrepSelect === order.id && (
-                        <div className="absolute bottom-full left-0 mb-1 bg-card border border-border rounded-lg card-shadow-md z-20 overflow-hidden min-w-full">
+                        <div className="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg card-shadow-md z-30 overflow-hidden min-w-full">
                           {PREP_TIMES.map((t) => (
                             <button
                               key={`prep-${order.id}-${t}`}

@@ -194,9 +194,13 @@ export default function RestaurantLayout() {
 
     loadPendingOrders();
     const interval = setInterval(loadPendingOrders, 15_000);
+    // The order queue fires this after accept/reject so the count updates at once.
+    const onChanged = () => void loadPendingOrders();
+    window.addEventListener('fooddash:restaurant-orders-changed', onChanged);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      window.removeEventListener('fooddash:restaurant-orders-changed', onChanged);
     };
   }, [headerProfile.restaurantName]);
 
@@ -431,11 +435,14 @@ export default function RestaurantLayout() {
           <div className="min-w-0 flex-1 whitespace-nowrap">
             <StoreStatusSwitcher collapsed={false} />
           </div>
-          <LanguageToggle collapsed className="w-auto px-2" />
+          {/* Fixed width: the toggle is w-full by default and would squeeze the store switch to nothing. */}
+          <div className="w-10 flex-none">
+            <LanguageToggle collapsed className="justify-center px-2" />
+          </div>
           <a
             href="/api/auth/logout"
             aria-label={tx('Sign Out')}
-            className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
+            className="flex-none rounded-lg p-2 text-muted-foreground hover:bg-muted"
           >
             <LogOut className="h-4 w-4" />
           </a>

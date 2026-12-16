@@ -60,7 +60,10 @@ const netRevenueExpr = {
   ],
 };
 
+const KITCHEN_ACCEPTED = ['PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+
 type KpiAgg = {
+  decidedOrders?: number;
   totalOrders?: number;
   totalRevenue?: number;
   completedOrders?: number;
@@ -109,13 +112,18 @@ export async function GET(request: Request) {
               $group: {
                 _id: null,
                 totalOrders: { $sum: 1 },
+                // Money is only earned once the food is delivered (pending or
+                // in-progress orders can still be cancelled).
                 totalRevenue: {
                   $sum: {
-                    $cond: [
-                      { $in: ['$status', ['REJECTED', 'CANCELLED']] },
-                      0,
-                      netRevenueExpr,
-                    ],
+                    $cond: [{ $eq: ['$status', 'DELIVERED'] }, netRevenueExpr, 0],
+                  },
+                },
+                // Orders the kitchen has answered (accepted or rejected); new and
+                // customer-cancelled-before-answer orders do not count either way.
+                decidedOrders: {
+                  $sum: {
+                    $cond: [{ $in: ['$status', [...KITCHEN_ACCEPTED, 'REJECTED']] }, 1, 0],
                   },
                 },
                 completedOrders: {
@@ -128,17 +136,14 @@ export async function GET(request: Request) {
                     $cond: [{ $eq: ['$status', 'REJECTED'] }, 1, 0],
                   },
                 },
+                // Only the prep time the kitchen itself chose when accepting.
                 avgPrepTime: {
                   $avg: {
                     $cond: [
                       {
                         $and: [
                           { $gt: [{ $ifNull: ['$prepTime', 0] }, 0] },
-                          {
-                            $not: [
-                              { $in: ['$status', ['REJECTED', 'CANCELLED']] },
-                            ],
-                          },
+                          { $in: ['$status', KITCHEN_ACCEPTED] },
                         ],
                       },
                       '$prepTime',
@@ -156,14 +161,15 @@ export async function GET(request: Request) {
         const revenue = Math.max(0, Number(kpi?.totalRevenue) || 0);
         const completedOrders = Number(kpi?.completedOrders) || 0;
         const rejectedOrders = Number(kpi?.rejectedOrders) || 0;
+        const decidedOrders = Number(kpi?.decidedOrders) || 0;
         const acceptanceRate =
-          totalOrders > 0
-            ? Math.round(((totalOrders - rejectedOrders) / totalOrders) * 100)
+          decidedOrders > 0
+            ? Math.round(((decidedOrders - rejectedOrders) / decidedOrders) * 100)
             : 100;
         const avgPrepTime =
           kpi?.avgPrepTime != null && Number.isFinite(Number(kpi.avgPrepTime))
             ? Math.round(Number(kpi.avgPrepTime) * 10) / 10
-            : 20;
+            : 0;
 
         const weeklyStats = {
           revenue: Math.round(revenue * 100) / 100,

@@ -258,7 +258,7 @@ export default function EditMenuModal({ isOpen, item, onClose, onSuccess }: Edit
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">Price ($)</label>
+                <label className="mb-1.5 block text-sm font-semibold">Price (Ks)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -273,7 +273,7 @@ export default function EditMenuModal({ isOpen, item, onClose, onSuccess }: Edit
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">Discount ($)</label>
+                <label className="mb-1.5 block text-sm font-semibold">Sale price (Ks)</label>
                 <input
                   type="number"
                   step="0.01"

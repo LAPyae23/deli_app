@@ -208,7 +208,101 @@ export default function MenuManagement() {
             No menu items found. Add a new item!
           </div>
         ) : (
-          <table className="w-full">
+          <>
+          {/* Phones: one card per dish, every control visible without sideways scrolling. */}
+          <ul className="divide-y divide-border md:hidden">
+            {filtered.map((item) => (
+              <li key={`m-${item._id}`} className="px-4 py-3.5">
+                <div className="flex items-start gap-3">
+                  <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
+                    {item.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.image} alt={item.imageAlt || item.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">No img</div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1 text-sm font-semibold text-foreground">
+                          <span className="truncate">{item.name}</span>
+                          {item.isPopular && <Star className="h-3.5 w-3.5 flex-shrink-0 fill-warning text-warning" />}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.category}
+                          {typeof item.prepTime === 'number' && item.prepTime > 0 ? ` · ${item.prepTime} min` : ''}
+                        </p>
+                      </div>
+                      <div className="flex-shrink-0 text-right text-sm font-bold font-tabular">
+                        {typeof item.discountPrice === 'number' && item.discountPrice > 0 ? (
+                          <>
+                            <p className="text-customer">{formatPrice(item.discountPrice)}</p>
+                            <p className="text-xs font-medium text-muted-foreground line-through">{formatPrice(item.price)}</p>
+                          </>
+                        ) : (
+                          <p>{formatPrice(item.price)}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleAvailability(item._id, item.isAvailable)}
+                        className="flex items-center gap-1.5 text-xs font-semibold"
+                        title={item.isAvailable ? 'Mark as out of stock' : 'Mark as in stock'}
+                      >
+                        {item.isAvailable ? (
+                          <><ToggleRight className="h-6 w-6 text-success" /><span className="text-success">In Stock</span></>
+                        ) : (
+                          <><ToggleLeft className="h-6 w-6 text-muted-foreground" /><span className="text-muted-foreground">Out of Stock</span></>
+                        )}
+                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => adjustStock(item, -1)}
+                          disabled={stockUpdatingId === item._id || (item.stockQuantity ?? 0) <= 0}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/40 disabled:opacity-40"
+                          aria-label="Decrease stock"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="min-w-[2.5rem] text-center text-xs font-semibold font-tabular">{item.stockQuantity ?? 0}</span>
+                        <button
+                          type="button"
+                          onClick={() => adjustStock(item, 1)}
+                          disabled={stockUpdatingId === item._id}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/40 disabled:opacity-40"
+                          aria-label="Increase stock"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingItem(item)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-muted px-3 py-2 text-xs font-semibold"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteItem(item._id, item.name)}
+                        className="flex items-center justify-center gap-1.5 rounded-lg bg-danger/10 px-3 py-2 text-xs font-semibold text-danger"
+                        aria-label={`Remove ${item.name} from menu`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full md:table">
             <thead>
               <tr className="border-b border-border bg-muted/50">
                 {['Item', 'Category', 'Price', 'Tags', 'Availability', 'Actions'].map((h) => (
@@ -343,7 +437,7 @@ export default function MenuManagement() {
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5">
-                    <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex items-center gap-1 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       <button
                         type="button"
                         onClick={() => setEditingItem(item)}
@@ -366,6 +460,7 @@ export default function MenuManagement() {
               ))}
             </tbody>
           </table>
+          </>
         )}
       </div>
 
