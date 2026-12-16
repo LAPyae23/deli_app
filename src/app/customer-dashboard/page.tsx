@@ -169,7 +169,7 @@ function CustomerTabContent({
     case 'discover':
       if (selectedRestaurant) {
         return (
-          <div className="flex flex-col lg:flex-row gap-0 min-w-0 flex-1 -m-4 sm:-m-6 xl:-m-8">
+          <div className="flex flex-col lg:flex-row gap-0 min-w-0 flex-1">
             <div className="flex-1 min-w-0 p-4 sm:p-6 xl:p-8">
               <RestaurantMenu
                 restaurant={selectedRestaurant}

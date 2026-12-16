@@ -21,6 +21,7 @@ import ChatWidget from '@/components/ChatWidget';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import NotificationBell, { type BellNotificationItem } from '@/components/NotificationBell';
 import AppImage from '@/components/ui/AppImage';
+import AccountMenu from '@/components/AccountMenu';
 import Link from 'next/link';
 import { formatKyat } from '@/lib/currency';
 import {
@@ -1109,15 +1110,7 @@ export default function RiderDashboardClient() {
           <LogOut className="h-[18px] w-[18px]" />
           {t('nav.signOut')}
         </a>
-      ) : (
-        <a
-          href="/api/auth/logout"
-          className="flex flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-2 text-slate-400 transition-all duration-200 hover:text-slate-600"
-        >
-          <LogOut className="h-[18px] w-[18px]" />
-          <span className="text-[10px] font-semibold">{t('nav.signOut')}</span>
-        </a>
-      )}
+      ) : null /* phones sign out from the account menu in the header */}
     </>
   );
 
@@ -1148,9 +1141,14 @@ export default function RiderDashboardClient() {
 
           {/* Header */}
           <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8 pt-safe">
-            <div className="flex items-center gap-3">
-              <span className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200">
-                {profile.profileImage?.trim() ? (
+            <AccountMenu
+              align="left"
+              name={profile.name.trim() || 'Rider'}
+              roleLabel="Rider"
+              onProfile={() => setActiveTab('settings')}
+              avatarClassName="h-10 w-10 rounded-xl bg-slate-50 ring-1 ring-slate-200"
+              avatar={
+                profile.profileImage?.trim() ? (
                   <AppImage
                     key={profile.profileImage}
                     src={profile.profileImage}
@@ -1162,18 +1160,20 @@ export default function RiderDashboardClient() {
                   />
                 ) : (
                   <AppLogo size={28} />
-                )}
-              </span>
-              <div>
-                <p className="text-sm font-semibold leading-tight tracking-tight text-slate-900 sm:text-[15px]">
-                  {profile.name.trim() || 'Rider'}
-                </p>
-                <div className="mt-0.5 flex items-center gap-1">
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                  <span className="text-[11px] font-medium text-slate-500 font-tabular">{profile.vehicle || 'Rider'}</span>
-                </div>
-              </div>
-            </div>
+                )
+              }
+              label={
+                <span className="text-left">
+                  <span className="block text-sm font-semibold leading-tight tracking-tight text-slate-900 sm:text-[15px]">
+                    {profile.name.trim() || 'Rider'}
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    <span className="text-[11px] font-medium text-slate-500 font-tabular">{profile.vehicle || 'Rider'}</span>
+                  </span>
+                </span>
+              }
+            />
 
             <div className="flex items-center gap-2">
               <NotificationBell

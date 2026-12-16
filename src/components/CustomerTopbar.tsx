@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { LogOut, Search, User } from 'lucide-react';
+import { Search, User } from 'lucide-react';
+import AccountMenu from '@/components/AccountMenu';
 import { toast } from 'sonner';
 import ThemeToggle from '@/components/ThemeToggle';
 import NotificationBell, { type BellNotificationItem } from '@/components/NotificationBell';
@@ -233,13 +234,13 @@ export default function CustomerTopbar({ onProfileClick, onSearch, user }: Custo
           items={notifications}
           emptyLabel="No active orders"
         />
-        <button
-          type="button"
-          onClick={onProfileClick}
-          className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted sm:px-2"
-        >
-          <span className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-primary">
-            {hasAvatar ? (
+        <AccountMenu
+          name={displayName}
+          roleLabel="Customer"
+          onProfile={onProfileClick}
+          showNameOnDesktop
+          avatar={
+            hasAvatar ? (
               <AppImage
                 key={avatarUrl}
                 src={avatarUrl}
@@ -251,22 +252,9 @@ export default function CustomerTopbar({ onProfileClick, onSearch, user }: Custo
               />
             ) : (
               <User className="h-4 w-4" />
-            )}
-          </span>
-          <div className="hidden md:block text-left">
-            <p className="text-sm font-semibold leading-tight">{displayName}</p>
-            <p className="text-xs text-muted-foreground leading-tight">Customer</p>
-          </div>
-        </button>
-        {/* Phones have no sidebar, so Sign Out lives here (desktop keeps it in the sidebar). */}
-        <a
-          href="/api/auth/logout"
-          aria-label="Sign Out"
-          title="Sign Out"
-          className="flex items-center justify-center rounded-lg p-2 text-danger transition-colors hover:bg-danger/10 md:hidden"
-        >
-          <LogOut className="h-5 w-5" />
-        </a>
+            )
+          }
+        />
       </div>
     </header>
   );

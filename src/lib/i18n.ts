@@ -234,6 +234,8 @@ const phrasesMy: Record<string, string> = {
   Menu: 'မီနူး',
   Profile: 'ပရိုဖိုင်',
   'Sign Out': 'ထွက်မည်',
+  'Account menu': 'အကောင့် မီနူး',
+  Owner: 'ဆိုင်ပိုင်ရှင်',
   Analytics: 'ခွဲခြမ်းစိတ်ဖြာမှု',
   'Active Orders': 'လက်ရှိ အော်ဒါများ',
   Active: 'လက်ရှိ',

@@ -473,7 +473,7 @@ export default function CartPanel({
 
   return (
     <>
-      <aside className="w-full bg-[#f5f5f5] lg:bg-card border-t lg:border-t-0 lg:border-l border-border flex flex-col h-[calc(100vh-4rem)] lg:sticky lg:top-16 mt-4 lg:mt-0 rounded-xl lg:rounded-none overflow-hidden min-h-0">
+      <aside className="w-full bg-[#f5f5f5] lg:bg-card border-t lg:border-t-0 lg:border-l border-border flex flex-col lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16 mt-4 lg:mt-0 rounded-xl lg:rounded-none overflow-hidden min-h-0">
         {/* Header — matches shopping cart reference */}
         <div className="flex-shrink-0 bg-white border-b border-border px-3 py-3 flex items-center justify-between">
           <button
@@ -510,7 +510,7 @@ export default function CartPanel({
           </div>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto pb-6 scrollbar-hide min-h-0">
+            <div className="pb-6 scrollbar-hide min-h-0 lg:flex-1 lg:overflow-y-auto">
             <div className="border-b border-border bg-white px-3 py-3">
               <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 p-3">
                 <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-customer" />
@@ -858,7 +858,7 @@ export default function CartPanel({
             </div>
             </div>
 
-            <div className="shrink-0 bg-card border-t border-border p-4 sticky bottom-0 z-20">
+            <div className="shrink-0 bg-card border-t border-border p-4 lg:sticky lg:bottom-0 lg:z-20">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <button
                   type="button"

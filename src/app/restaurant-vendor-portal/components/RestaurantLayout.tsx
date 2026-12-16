@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import AppLogo from '@/components/ui/AppLogo';
 import ThemeToggle from '@/components/ThemeToggle';
+import AccountMenu from '@/components/AccountMenu';
 import NotificationBell, { type BellNotificationItem } from '@/components/NotificationBell';
 import StoreStatusSwitcher from './StoreStatusSwitcher';
 import OrderQueue from './OrderQueue';
@@ -407,9 +408,14 @@ export default function RestaurantLayout() {
               items={orderNotifications}
               emptyLabel="No incoming orders"
             />
-            <div className="hidden items-center gap-2 md:flex">
-              <span className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-restaurant/10 text-restaurant ring-1 ring-border">
-                {headerProfile.logoImage?.trim() ? (
+            <AccountMenu
+              name={headerProfile.restaurantName}
+              roleLabel={tx('Owner')}
+              onProfile={() => setActiveTab('profile')}
+              showNameOnDesktop
+              avatarClassName="h-8 w-8 rounded-full bg-restaurant/10 text-restaurant ring-1 ring-border"
+              avatar={
+                headerProfile.logoImage?.trim() ? (
                   <SafeLogoImage
                     src={headerProfile.logoImage}
                     alt={headerProfile.restaurantName}
@@ -417,20 +423,14 @@ export default function RestaurantLayout() {
                   />
                 ) : (
                   <Store className="h-4 w-4" />
-                )}
-              </span>
-              <div>
-                <p className="max-w-[140px] truncate text-sm font-semibold leading-tight">
-                  {headerProfile.restaurantName}
-                </p>
-                <p className="text-xs leading-tight text-muted-foreground">Owner</p>
-              </div>
-            </div>
+                )
+              }
+            />
           </div>
         </header>
 
         <ApprovalBanner role="RESTAURANT" />
-        {/* Phones: the sidebar is hidden, so store status, language and sign-out live here. */}
+        {/* Phones: the sidebar is hidden, so store status and language live here (sign-out is in the account menu). */}
         <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2 md:hidden">
           <div className="min-w-0 flex-1 whitespace-nowrap">
             <StoreStatusSwitcher collapsed={false} />
@@ -439,13 +439,6 @@ export default function RestaurantLayout() {
           <div className="w-10 flex-none">
             <LanguageToggle collapsed className="justify-center px-2" />
           </div>
-          <a
-            href="/api/auth/logout"
-            aria-label={tx('Sign Out')}
-            className="flex-none rounded-lg p-2 text-muted-foreground hover:bg-muted"
-          >
-            <LogOut className="h-4 w-4" />
-          </a>
         </div>
         <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <RestaurantTabContent activeTab={activeTab} />

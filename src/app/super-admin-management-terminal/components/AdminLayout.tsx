@@ -130,12 +130,13 @@ function AdminProfileDropdown({
 }: {
   onProfileSettings: () => void;
 }) {
+  const { tx } = useT();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) {
         setOpen(false);
       }
@@ -144,9 +145,11 @@ function AdminProfileDropdown({
       if (event.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -178,7 +181,7 @@ function AdminProfileDropdown({
             className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             <UserRound className="h-4 w-4 text-muted-foreground" />
-            Profile Settings
+            {tx('Profile')}
           </button>
           <a
             href="/api/auth/logout"
@@ -186,7 +189,7 @@ function AdminProfileDropdown({
             className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10"
           >
             <LogOut className="h-4 w-4" />
-            Sign Out
+            {tx('Sign Out')}
           </a>
         </div>
       ) : null}
@@ -640,9 +643,6 @@ export default function AdminLayout() {
               </optgroup>
             ))}
           </select>
-          <a href="/api/auth/logout" aria-label={tx('Sign Out')} className="rounded-lg p-2 text-muted-foreground hover:bg-muted">
-            <LogOut className="h-4 w-4" />
-          </a>
         </div>
         <main className="flex-1 overflow-y-auto">
           <AdminTabContent activeTab={activeTab} adminStats={adminStats} />
