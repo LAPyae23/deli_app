@@ -866,6 +866,8 @@ export default function RiderDashboardClient() {
           : MOCK_COORDS.restaurant
       );
       toast.success('Order picked up — heading to customer');
+      // The restaurant stop is done now: refresh the route list so it shows only the drop-off.
+      void loadRoutes();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to mark picked up');
     }
