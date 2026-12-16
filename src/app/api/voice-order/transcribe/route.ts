@@ -3,6 +3,7 @@ import { gateway } from '@ai-sdk/gateway';
 import { transcribe } from 'ai';
 import { getSession, unauthorized } from '@/lib/auth';
 import { rateLimit } from '@/lib/rateLimit';
+import { gatewayAvailable } from '@/lib/aiGateway';
 
 export const maxDuration = 30;
 
@@ -16,15 +17,11 @@ const MAX_BYTES = 1_500_000;
  */
 const MODELS = ['google/gemini-3.5-transcribe', 'openai/gpt-4o-transcribe'] as const;
 
-function aiConfigured() {
-  return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN);
-}
-
 /** POST /api/voice-order/transcribe (multipart: audio=<blob>) → { success, text } */
 export async function POST(request: Request) {
   const session = getSession(request);
   if (!session) return unauthorized();
-  if (!aiConfigured()) {
+  if (!gatewayAvailable(request)) {
     return NextResponse.json(
       { success: false, code: 'NO_AI', message: 'Voice recognition is not set up on this server. Please type your order.' },
       { status: 503 }
@@ -60,7 +57,15 @@ export async function POST(request: Request) {
       if (text) return NextResponse.json({ success: true, text: text.slice(0, 500), model: modelId });
     } catch (error) {
       lastError = error;
-      console.warn(`voice transcribe failed on ${modelId}`, error instanceof Error ? error.message : error);
+      const name = error instanceof Error ? error.name : '';
+      console.warn(`voice transcribe failed on ${modelId}`, name, error instanceof Error ? error.message : error);
+      // No access to the gateway at all: trying the next model will not help.
+      if (/Authentication|Forbidden/i.test(name)) {
+        return NextResponse.json(
+          { success: false, code: 'NO_AI', message: 'Voice recognition is not set up on this server yet. Please type your order.' },
+          { status: 503 }
+        );
+      }
     }
   }
   if (lastError) console.error('voice transcribe: all models failed');

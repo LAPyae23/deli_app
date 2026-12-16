@@ -14,6 +14,7 @@ import { localAssistantReply, type CatalogDish } from '@/lib/localAssistant';
 import dbConnect from '@/lib/mongodb';
 import RestaurantProfile from '@/models/RestaurantProfile';
 import MenuItem from '@/models/MenuItem';
+import { gatewayAvailable } from '@/lib/aiGateway';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -70,8 +71,8 @@ async function toModelMessages(raw: unknown): Promise<ModelMessage[]> {
 }
 
 /** AI model to use, or null when no provider is configured (then the local assistant answers). */
-function pickModel(): LanguageModel | null {
-  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) return 'openai/gpt-4o-mini';
+function pickModel(req: Request): LanguageModel | null {
+  if (gatewayAvailable(req)) return 'openai/gpt-4o-mini';
   if (process.env.OPENAI_API_KEY) return openai('gpt-4o-mini');
   return null;
 }
@@ -234,7 +235,7 @@ export async function POST(req: Request) {
     }
 
     // Try the AI model (if one is configured); otherwise, or if it fails, answer from the menu.
-    const model = pickModel();
+    const model = pickModel(req);
     let reply = '';
     if (model) {
       try {
