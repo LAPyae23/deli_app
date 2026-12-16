@@ -36,16 +36,44 @@ export default function ParcelOverview() {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
-    const load = () =>
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = React.useCallback(
+    () =>
       fetch('/api/admin/parcels')
         .then((r) => r.json())
         .then((j: Payload) => (j.success ? setData(j) : setError(true)))
-        .catch(() => setError(true));
+        .catch(() => setError(true)),
+    []
+  );
+
+  useEffect(() => {
     load();
     const t = setInterval(load, 30_000);
     return () => clearInterval(t);
-  }, []);
+  }, [load]);
+
+  /** Admin cancel — also works for parcels stuck "In transit" (picked up but never delivered). */
+  const cancelParcel = async (p: Payload['latest'][number]) => {
+    const reason = window.prompt(
+      `Cancel parcel ${p.code}? This removes it from the rider's screen and cannot be undone.\n\nReason (optional):`,
+      'Cancelled by admin'
+    );
+    if (reason === null) return;
+    setBusy(p._id);
+    try {
+      const r = await fetch(`/api/parcels/${p._id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel', reason: reason || 'Cancelled by admin' }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.success) window.alert(j.message || 'Could not cancel this parcel');
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <section className="rounded-2xl border border-border bg-card p-5">
@@ -91,7 +119,8 @@ export default function ParcelOverview() {
                     <th className="py-1.5 pr-3 font-semibold">Status</th>
                     <th className="py-1.5 pr-3 font-semibold">From → To</th>
                     <th className="py-1.5 pr-3 font-semibold">Rider</th>
-                    <th className="py-1.5 text-right font-semibold">Fare</th>
+                    <th className="py-1.5 pr-3 text-right font-semibold">Fare</th>
+                    <th className="py-1.5 text-right font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -103,7 +132,21 @@ export default function ParcelOverview() {
                         {p.senderName || 'Sender'} → {p.recipientName} · {p.price?.roadKm} km
                       </td>
                       <td className="py-1.5 pr-3 text-foreground">{p.riderName || '—'}</td>
-                      <td className="py-1.5 text-right font-tabular text-foreground">{formatKyat(p.price?.total || 0)}</td>
+                      <td className="py-1.5 pr-3 text-right font-tabular text-foreground">{formatKyat(p.price?.total || 0)}</td>
+                      <td className="py-1.5 text-right">
+                        {['REQUESTED', 'ACCEPTED', 'PICKED_UP'].includes(p.status) ? (
+                          <button
+                            type="button"
+                            onClick={() => cancelParcel(p)}
+                            disabled={busy === p._id}
+                            className="rounded-lg border border-red-300 px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:hover:bg-red-950"
+                          >
+                            {busy === p._id ? 'Cancelling…' : 'Cancel'}
+                          </button>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

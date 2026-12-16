@@ -78,14 +78,33 @@ export async function PATCH(request: Request, { params }: Ctx) {
   };
 
   if (action === 'cancel') {
-    if (session.role !== 'ADMIN' && !(session.role === 'CUSTOMER' && parcel.senderId === me)) {
+    const isAdmin = session.role === 'ADMIN';
+    if (!isAdmin && !(session.role === 'CUSTOMER' && parcel.senderId === me)) {
       return forbidden('Only the sender can cancel');
     }
-    return done(
-      { status: { $in: ['REQUESTED', 'ACCEPTED'] } },
-      { status: 'CANCELLED', cancelledAt: now, cancelReason: String(body?.reason || 'Cancelled by sender').slice(0, 200) },
-      'This parcel has already been picked up and can no longer be cancelled'
+    // Senders may cancel only before pickup. Admins can also clear a parcel that got stuck in transit
+    // (e.g. the recipient never shares the PIN), which frees the rider's parcel slot.
+    const res = await done(
+      { status: { $in: isAdmin ? ['REQUESTED', 'ACCEPTED', 'PICKED_UP'] : ['REQUESTED', 'ACCEPTED'] } },
+      {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        cancelReason: String(body?.reason || (isAdmin ? 'Cancelled by admin' : 'Cancelled by sender')).slice(0, 200),
+      },
+      isAdmin ? 'This parcel is already delivered or cancelled' : 'This parcel has already been picked up and can no longer be cancelled'
     );
+    if (res.status === 200) {
+      const who = [String(parcel.senderId), String(parcel.riderId || '')].filter((x) => x && x !== me);
+      if (who.length) {
+        await sendPush(who, {
+          title: `Parcel ${parcel.code}`,
+          body: isAdmin ? 'This parcel was cancelled by FoodDash support.' : 'The sender cancelled this parcel.',
+          url: '/customer-dashboard/parcels',
+          tag: `parcel-${parcel.code}`,
+        });
+      }
+    }
+    return res;
   }
 
   if (session.role !== 'RIDER') return forbidden('Rider action');

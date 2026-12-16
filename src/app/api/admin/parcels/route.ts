@@ -8,7 +8,7 @@ export async function GET() {
   try {
     await dbConnect();
     const today = startOfYangonDay(new Date());
-    const [byStatus, todayAgg, latest] = await Promise.all([
+    const [byStatus, todayAgg] = await Promise.all([
       Parcel.aggregate<{ _id: string; n: number }>([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
       Parcel.aggregate<{ orders: number; gmv: number; platform: number; avgKm: number; avgMins: number }>([
         { $match: { createdAt: { $gte: today }, status: { $ne: 'CANCELLED' } } },
@@ -31,12 +31,20 @@ export async function GET() {
           },
         },
       ]),
-      Parcel.find()
-        .sort({ createdAt: -1 })
-        .limit(12)
-        .select('code status senderName recipientName pickup.address dropoff.address price.total price.roadKm riderName createdAt')
-        .lean(),
     ]);
+    // Every unfinished parcel (so a stuck one can always be found and cancelled) plus the newest ones.
+    const FIELDS = 'code status senderName recipientName pickup.address dropoff.address price.total price.roadKm riderName createdAt';
+    const [active, newest] = await Promise.all([
+      Parcel.find({ status: { $in: ['REQUESTED', 'ACCEPTED', 'PICKED_UP'] } }).sort({ createdAt: -1 }).limit(100).select(FIELDS).lean(),
+      Parcel.find().sort({ createdAt: -1 }).limit(12).select(FIELDS).lean(),
+    ]);
+    const seen = new Set<string>();
+    const latest = [...active, ...newest].filter((p) => {
+      const k = String(p._id);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
     const status = Object.fromEntries(byStatus.map((r) => [r._id, r.n]));
     const t = todayAgg[0];
     return NextResponse.json({
