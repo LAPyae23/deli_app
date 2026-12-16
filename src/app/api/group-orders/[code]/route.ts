@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import GroupOrder from '@/models/GroupOrder';
 import MenuItem from '@/models/MenuItem';
+import Order from '@/models/Order';
 import { getSession, unauthorized } from '@/lib/auth';
 import { MAX_MEMBERS, displayName } from '@/lib/groupOrders';
 
@@ -16,12 +17,55 @@ export async function GET(request: Request, { params }: Params) {
   await dbConnect();
   const group = await GroupOrder.findOne({ code: clean((await params).code) }).lean();
   if (!group) return NextResponse.json({ success: false, message: 'Group order not found' }, { status: 404 });
+  const isMember = group.members.some((m: { customerId: string }) => m.customerId === session.userId);
+
+  // Once placed, members see the real bill (distance-based delivery fee), not the estimate.
+  let placed: null | {
+    orderNumber: string;
+    subtotal: number;
+    deliveryFee: number;
+    tax: number;
+    tip: number;
+    discount: number;
+    total: number;
+    shares: Array<{ customerId: string; name: string; food: number; amount: number }>;
+  } = null;
+  if (group.orderId && isMember && mongoose.isValidObjectId(group.orderId)) {
+    const order = await Order.findById(group.orderId)
+      .select('orderNumber totals tipAmount groupShares')
+      .lean<{
+        orderNumber?: string;
+        tipAmount?: number;
+        totals?: { subtotal?: number; deliveryFee?: number; tax?: number; discount?: number; total?: number; tipAmount?: number };
+        groupShares?: Array<{ customerId: string; name: string; food: number; amount: number }>;
+      }>();
+    if (order) {
+      const t = order.totals || {};
+      placed = {
+        orderNumber: String(order.orderNumber || ''),
+        subtotal: Number(t.subtotal) || 0,
+        deliveryFee: Number(t.deliveryFee) || 0,
+        tax: Number(t.tax) || 0,
+        tip: Number(t.tipAmount ?? order.tipAmount) || 0,
+        discount: Number(t.discount) || 0,
+        total: Number(t.total) || 0,
+        shares: (order.groupShares || []).map((s) => ({
+          customerId: String(s.customerId),
+          name: String(s.name),
+          food: Number(s.food) || 0,
+          amount: Number(s.amount) || 0,
+        })),
+      };
+    }
+  }
+
   return NextResponse.json({
     success: true,
     group,
+    placed,
     me: session.userId,
     isHost: group.hostId === session.userId,
-    isMember: group.members.some((m: { customerId: string }) => m.customerId === session.userId),
+    isMember,
   });
 }
 

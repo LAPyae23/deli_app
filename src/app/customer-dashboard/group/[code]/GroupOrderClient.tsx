@@ -43,6 +43,17 @@ export default function GroupOrderClient({ code }: { code: string }) {
   const [addressIdx, setAddressIdx] = useState(0);
   const [tip, setTip] = useState(0);
   const [shares, setShares] = useState<Share[] | null>(null);
+  // The real bill once the host has placed the order (from the server).
+  const [placed, setPlaced] = useState<null | {
+    orderNumber: string;
+    subtotal: number;
+    deliveryFee: number;
+    tax: number;
+    tip: number;
+    discount: number;
+    total: number;
+    shares: Share[];
+  }>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/group-orders/${code}`, { cache: 'no-store' });
@@ -53,6 +64,7 @@ export default function GroupOrderClient({ code }: { code: string }) {
     }
     setGroup(data.group as Group);
     setMe(String(data.me));
+    setPlaced(data.placed || null);
   }, [code]);
 
   useEffect(() => {
@@ -150,7 +162,8 @@ export default function GroupOrderClient({ code }: { code: string }) {
   const editable = group.status === 'OPEN' && isMember;
 
   return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+    // pb-28: room below the host checkout so the floating chat button never covers "Place group order".
+    <div className="mx-auto max-w-6xl p-4 pb-28 sm:p-6 sm:pb-28">
       <SessionGuard role="CUSTOMER" />
       <Link href="/customer-dashboard" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> FoodDash
@@ -163,7 +176,7 @@ export default function GroupOrderClient({ code }: { code: string }) {
           </p>
           <h1 className="mt-1 text-2xl font-bold">{group.restaurantName}</h1>
           <p className="text-sm opacity-90">
-            Hosted by {group.hostName} · {group.members.length} people · code <b className="font-mono">{group.code}</b>
+            Hosted by {group.hostName} · {group.members.length} {group.members.length === 1 ? 'person' : 'people'} · code <b className="font-mono">{group.code}</b>
           </p>
           <button
             type="button"
@@ -260,21 +273,35 @@ export default function GroupOrderClient({ code }: { code: string }) {
               ))}
             </ul>
             <div className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
-              <div className="flex justify-between"><span className="text-muted-foreground">Food</span><span>{formatKyat(pricing.subtotal)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Delivery (est.)</span><span>{formatKyat(subtotal > 0 ? pricing.deliveryFee : 0)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Tax 8%</span><span>{formatKyat(pricing.tax)}</span></div>
-              {tip > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Tip</span><span>{formatKyat(tip)}</span></div>}
-              <div className="flex justify-between text-sm font-bold"><span>Total</span><span className="text-violet-600">{formatKyat(subtotal > 0 ? pricing.total : 0)}</span></div>
+              {placed ? (
+                <>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Food</span><span>{formatKyat(placed.subtotal)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Delivery</span><span>{formatKyat(placed.deliveryFee)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Tax 8%</span><span>{formatKyat(placed.tax)}</span></div>
+                  {placed.tip > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Tip</span><span>{formatKyat(placed.tip)}</span></div>}
+                  {placed.discount > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>−{formatKyat(placed.discount)}</span></div>}
+                  <div className="flex justify-between text-sm font-bold"><span>Total</span><span className="text-violet-600">{formatKyat(placed.total)}</span></div>
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Food</span><span>{formatKyat(pricing.subtotal)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Delivery (est.)</span><span>{formatKyat(subtotal > 0 ? pricing.deliveryFee : 0)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Tax 8%</span><span>{formatKyat(pricing.tax)}</span></div>
+                  {tip > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Tip</span><span>{formatKyat(tip)}</span></div>}
+                  <div className="flex justify-between text-sm font-bold"><span>Total (est.)</span><span className="text-violet-600">{formatKyat(subtotal > 0 ? pricing.total : 0)}</span></div>
+                  <p className="pt-1 text-[11px] text-muted-foreground">The delivery fee is worked out from the distance when the host places the order.</p>
+                </>
+              )}
               <p className="pt-1 text-[11px] text-muted-foreground">Each person pays their own food plus an equal share of delivery, tax and tip.</p>
             </div>
           </div>
 
-          {(shares || group.status === 'PLACED') && (
+          {(shares || placed?.shares.length || group.status === 'PLACED') && (
             <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 dark:bg-emerald-950/30">
               <p className="mb-2 text-sm font-bold text-emerald-800 dark:text-emerald-200">Order placed. Pay the host:</p>
-              {shares ? (
+              {(shares || placed?.shares)?.length ? (
                 <ul className="space-y-1 text-sm">
-                  {shares.map((s) => (
+                  {(shares || placed?.shares || []).map((s) => (
                     <li key={s.customerId} className="flex justify-between">
                       <span>{s.name}</span>
                       <b>{formatKyat(s.amount)}</b>
