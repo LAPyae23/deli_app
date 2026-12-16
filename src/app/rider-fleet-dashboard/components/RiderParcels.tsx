@@ -166,10 +166,13 @@ export default function RiderParcels({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Package className="h-5 w-5 text-emerald-600" />
-        <h2 className="text-lg font-bold text-slate-900">{t('rp.title')}</h2>
-        <span className="text-xs text-slate-500">{t('rp.sub')}</span>
+      {/* Subtitle on its own line: side by side, Burmese text squeezed both into narrow columns on phones. */}
+      <div>
+        <div className="flex items-center gap-2">
+          <Package className="h-5 w-5 flex-none text-emerald-600" />
+          <h2 className="text-lg font-bold text-slate-900">{t('rp.title')}</h2>
+        </div>
+        <p className="mt-0.5 text-xs text-slate-500">{t('rp.sub')}</p>
       </div>
 
       <PushOptIn message={t('push.rider')} />

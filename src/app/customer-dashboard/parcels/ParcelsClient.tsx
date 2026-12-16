@@ -548,7 +548,8 @@ export default function ParcelsClient() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_380px]">
+      {/* Extra bottom room so the floating chat button never sits on the last card. */}
+      <main className="mx-auto grid max-w-5xl gap-6 px-4 pb-28 pt-6 sm:px-6 lg:grid-cols-[1fr_380px]">
         <section className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-sm">
           <h1 className="text-lg font-bold text-foreground">{t('parcel.title')}</h1>
           <PlaceField
